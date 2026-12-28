@@ -511,6 +511,7 @@ window.openLinkQr = (url, slug) => {
   const qrApi = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=10&data=${encodeURIComponent(url)}`;
   document.getElementById("linkQrTitle").textContent = `Mã QR: /pay/${currentQrSlug}`;
   document.getElementById("linkQrImg").src = qrApi;
+  document.getElementById("linkQrSlugBadge").textContent = `NMD Pay · /pay/${currentQrSlug}`;
   document.getElementById("linkQrUrlText").textContent = url;
   document.getElementById("linkQrModal").hidden = false;
 };
@@ -527,16 +528,50 @@ document.getElementById("copyLinkQrUrlBtn").addEventListener("click", async () =
 });
 
 document.getElementById("downloadLinkQrBtn").addEventListener("click", async () => {
-  const qrApi = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=12&data=${encodeURIComponent(currentQrLinkUrl)}`;
+  const qrApi = `https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=10&data=${encodeURIComponent(currentQrLinkUrl)}`;
   try {
     const res = await fetch(qrApi);
     const blob = await res.blob();
-    const objUrl = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = objUrl;
-    a.download = `qr-link-${currentQrSlug}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
+    const imgUrl = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const w = 440;
+      const h = 510;
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#007a3d";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(18, 18, w - 36, h - 36);
+
+      ctx.fillStyle = "#007a3d";
+      ctx.font = "bold 18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("QUÉT MÃ QR ĐỂ MỞ LINK", w / 2, 58);
+
+      ctx.strokeStyle = "#e5e7eb";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(48, 76, 344, 344);
+      ctx.drawImage(img, 58, 86, 324, 324);
+
+      ctx.fillStyle = "#374151";
+      ctx.font = "bold 15px sans-serif";
+      ctx.fillText(`NMD Pay · /pay/${currentQrSlug}`, w / 2, 452);
+      ctx.fillStyle = "#6b7280";
+      ctx.font = "12px sans-serif";
+      ctx.fillText(currentQrLinkUrl.slice(0, 54), w / 2, 476);
+
+      const a = document.createElement("a");
+      a.href = canvas.toDataURL("image/png");
+      a.download = `qr-link-${currentQrSlug}.png`;
+      a.click();
+      URL.revokeObjectURL(imgUrl);
+    };
+    img.src = imgUrl;
   } catch {
     window.open(qrApi, "_blank");
   }
