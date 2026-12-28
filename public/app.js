@@ -271,7 +271,12 @@ async function loadPublicLinkData() {
     studentIdInput.placeholder = "Ví dụ: 10124001";
   }
   const titleEl = document.getElementById("pageListTitle");
-  if (titleEl) titleEl.textContent = data.list.name.toUpperCase();
+  if (titleEl) {
+    titleEl.textContent =
+      data.list.id === "list-default"
+        ? "NMD PAY · XÁC NHẬN CHUYỂN KHOẢN"
+        : data.list.name.toUpperCase();
+  }
   const subEl = document.getElementById("pageListSubtitle");
   if (subEl && data.list.description) subEl.textContent = data.list.description;
   const logoEl = document.getElementById("pageLogoImg");
