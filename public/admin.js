@@ -341,7 +341,7 @@ document.getElementById("createListForm").addEventListener("submit", async (e) =
     e.target.reset();
     createLogoBase64 = "";
     createQrBase64 = "";
-    document.getElementById("newListDesc").value = "Trường ĐH Sư phạm Kỹ thuật Hưng Yên (HYUTE)";
+    document.getElementById("newListDesc").value = "Được tạo bởi Nguyễn Mạnh Dũng - Sinh viên ĐHCNKTHY (HYUTE)";
     document.getElementById("newListAmount").value = "100000";
     document.getElementById("newListMsvDigits").value = "3";
     document.getElementById("newListActive").checked = true;
@@ -437,7 +437,7 @@ document.getElementById("resetLogoBtn").addEventListener("click", async () => {
     body: JSON.stringify({ resetLogo: true })
   });
   document.getElementById("editListMsg").hidden = false;
-  document.getElementById("editListMsg").textContent = "Đã khôi phục logo HYUTE mặc định!";
+  document.getElementById("editListMsg").textContent = "Đã khôi phục logo NMD mặc định!";
   await loadDashboard();
 });
 

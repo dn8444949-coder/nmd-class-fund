@@ -163,8 +163,8 @@ function initStore() {
       {
         id: "list-default",
         name: "Đóng Quỹ Lớp HYUTE (Mặc định)",
-        description: "Trường ĐH Sư phạm Kỹ thuật Hưng Yên (HYUTE)",
-        logoUrl: "/hyute_logo.jpg",
+        description: "Được tạo bởi Nguyễn Mạnh Dũng - Sinh viên ĐHCNKTHY (HYUTE)",
+        logoUrl: "/nmd_logo.jpg",
         defaultAmount: 100000,
         studentIdPrefix: "",
         studentIdSuffixDigits: 3,
@@ -452,8 +452,8 @@ const server = http.createServer(async (req, res) => {
       list: {
         id: list.id,
         name: list.name,
-        description: list.description || "",
-        logoUrl: list.logoUrl || "/hyute_logo.jpg",
+        description: !list.description || list.description === "Trường ĐH Sư phạm Kỹ thuật Hưng Yên (HYUTE)" ? "Được tạo bởi Nguyễn Mạnh Dũng - Sinh viên ĐHCNKTHY (HYUTE)" : list.description,
+        logoUrl: !list.logoUrl || list.logoUrl === "/hyute_logo.jpg" ? "/nmd_logo.jpg" : list.logoUrl,
         defaultAmount: list.defaultAmount || 100000,
         studentIdPrefix: list.studentIdPrefix || "",
         studentIdSuffixDigits: Number(list.studentIdSuffixDigits) || 3,
@@ -769,7 +769,7 @@ const server = http.createServer(async (req, res) => {
           qrImageUrl = await saveUploadedFile(qrFileName, Buffer.from(match[2], "base64"), `image/${match[1]}`);
         }
       }
-      let logoUrl = "/hyute_logo.jpg";
+      let logoUrl = "/nmd_logo.jpg";
       if (body.logoBase64) {
         const match = String(body.logoBase64).match(/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/);
         if (match) {
@@ -782,7 +782,7 @@ const server = http.createServer(async (req, res) => {
       const newList = {
         id: listId,
         name,
-        description: String(body.description || "Trường ĐH Sư phạm Kỹ thuật Hưng Yên (HYUTE)").trim(),
+        description: String(body.description || "Được tạo bởi Nguyễn Mạnh Dũng - Sinh viên ĐHCNKTHY (HYUTE)").trim(),
         logoUrl,
         defaultAmount: clampedAmt,
         studentIdPrefix: String(body.studentIdPrefix || "").replace(/\.+$/, "").trim(),
@@ -855,7 +855,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (body.resetLogo) {
         await deleteUploadedFile(list.logoUrl);
-        list.logoUrl = "/hyute_logo.jpg";
+        list.logoUrl = "/nmd_logo.jpg";
       } else if (body.logoBase64) {
         const match = String(body.logoBase64).match(/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/);
         if (!match) return sendJson(res, 400, { ok: false, error: "Ảnh Logo phải là PNG, JPG hoặc WEBP." });
