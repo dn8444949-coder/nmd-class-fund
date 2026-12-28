@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Biên nhận Đóng Quỹ Lớp - HYUTE</title>
+  <link rel="icon" href="/hyute_logo.jpg" type="image/jpeg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Be Vietnam Pro", system-ui, sans-serif;
+      background: #f3f4f6;
+      color: #111827;
+      padding: 24px 16px;
+    }
+    .toolbar {
+      max-width: 640px;
+      margin: 0 auto 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn {
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #111827;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn.primary {
+      background: #007a3d;
+      border-color: #007a3d;
+      color: #fff;
+    }
+    .receipt-paper {
+      max-width: 640px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 28px 30px;
+      position: relative;
+    }
+    .receipt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid #e5e7eb;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand img {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 2px solid #007a3d;
+    }
+    .brand h1 { margin: 0; font-size: 17px; }
+    .brand p { margin: 2px 0 0; font-size: 12.5px; color: #6b7280; }
+    .status-stamp {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      border: 1.5px solid #d97706;
+      color: #b45309;
+      background: #fffbeb;
+    }
+    .status-stamp.confirmed {
+      border-color: #15803d;
+      color: #15803d;
+      background: #f0fdf4;
+    }
+    .amount-banner {
+      margin: 20px 0;
+      padding: 16px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .amount-banner span { font-size: 12.5px; color: #6b7280; display: block; }
+    .amount-banner strong { font-size: 26px; color: #007a3d; }
+    .detail-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    .detail-table td {
+      padding: 10px 4px;
+      border-bottom: 1px solid #f3f4f6;
+    }
+    .detail-table td:first-child { color: #6b7280; width: 42%; }
+    .detail-table td:last-child { font-weight: 600; text-align: right; word-break: break-word; }
+    .receipt-note {
+      margin-top: 18px;
+      padding: 12px;
+      background: #f9fafb;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #4b5563;
+      line-height: 1.5;
+    }
+    .receipt-footer {
+      margin-top: 20px;
+      padding-top: 12px;
+      border-top: 1px solid #e5e7eb;
+      text-align: center;
+      font-size: 11.5px;
+      color: #6b7280;
+    }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    .detail-grid.with-bill {
+      grid-template-columns: 1.35fr 0.65fr;
+    }
+    .bill-thumb-card {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .bill-thumb-card .bill-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #4b5563;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+    .bill-thumb-card img {
+      max-width: 100%;
+      max-height: 230px;
+      object-fit: contain;
+      border-radius: 4px;
+      display: block;
+      margin: 0 auto;
+    }
+    @media (max-width: 560px) {
+      .detail-grid.with-bill { grid-template-columns: 1fr; }
+    }
+    @page { size: A4; margin: 10mm; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .toolbar { display: none; }
+      .receipt-paper { border: none; padding: 8px 12px; max-width: 100%; page-break-inside: avoid; }
+      .amount-banner { margin: 12px 0; padding: 10px; }
+      .detail-table td { padding: 7px 4px; font-size: 12.5px; }
+      .detail-grid.with-bill { grid-template-columns: 1.35fr 0.65fr !important; }
+      .bill-thumb-card img { max-height: 210px; }
+      .receipt-note { margin-top: 12px; padding: 9px 10px; font-size: 11.5px; }
+      .receipt-footer { margin-top: 12px; padding-top: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <a href="/" class="btn">← Quay lại trang đóng quỹ</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn" id="savePngBtn">Lưu Ảnh (PNG)</button>
+      <button type="button" class="btn primary" onclick="window.print()">Lưu PDF</button>
+    </div>
+  </div>
+
+  <div class="receipt-paper" id="receiptPaper">
+    <div class="receipt-head">
+      <div class="brand">
+        <img src="/hyute_logo.jpg" alt="HYUTE" />
+        <div>
+          <h1>BIÊN NHẬN CHUYỂN KHOẢN</h1>
+          <p id="rListName">Đóng Quỹ Lớp HYUTE</p>
+        </div>
+      </div>
+      <div class="status-stamp" id="rStatus">ĐANG XÁC NHẬN</div>
+    </div>
+
+    <div class="amount-banner">
+      <span>Số tiền đã khai báo chuyển khoản</span>
+      <strong id="rAmount">0 đ</strong>
+    </div>
+
+    <div class="detail-grid" id="detailGrid">
+      <table class="detail-table">
+        <tr><td>Mã biên nhận</td><td id="rId">—</td></tr>
+        <tr><td>Thời gian gửi</td><td id="rTime">—</td></tr>
+        <tr><td>Họ và tên sinh viên</td><td id="rName">—</td></tr>
+        <tr><td>Mã sinh viên</td><td id="rMsv">—</td></tr>
+        <tr><td>Ngân hàng / Ví</td><td id="rBank">—</td></tr>
+        <tr><td>Số tài khoản / SĐT ví</td><td id="rAcc">—</td></tr>
+        <tr><td>Ghi chú</td><td id="rNote">—</td></tr>
+        <tr><td>Tệp bill đính kèm</td><td id="rBill">—</td></tr>
+        <tr><td>Trạng thái đối soát</td><td id="rStatusText">Đang xác nhận</td></tr>
+      </table>
+
+      <div id="rBillAttachment" class="bill-thumb-card" hidden>
+        <div class="bill-label">Ảnh bill đính kèm</div>
+        <img id="rBillImg" alt="Ảnh bill chuyển khoản" />
+      </div>
+    </div>
+
+    <div class="receipt-note">
+      Biên nhận này được tạo tự động khi sinh viên hoàn tất gửi thông tin và bill chuyển khoản. Trạng thái <strong>Đang xác nhận</strong> cho biết giao dịch đang chờ thủ quỹ/Admin đối soát thực tế.
+    </div>
+
+    <div class="receipt-footer">
+      © 2026 NMD · Phát triển bởi <strong>Nguyễn Mạnh Dũng</strong> <small style="font-size:10.5px;color:#6b7280;">(Sinh viên ĐHCNKTHY - HYUTE)</small> · Hợp tác: manhdunghyute010708@gmail.com
+    </div>
+  </div>
+
+  <script>
+    const id = window.location.pathname.split("/receipt/")[1]?.split("/")[0] || "";
+    const params = new URLSearchParams(window.location.search);
+    const autoPrint = params.get("print") === "1";
+    const autoImage = params.get("image") === "1";
+    let currentReceipt = null;
+
+    function renderAndDownloadPng(r, attachedImg) {
+      const canvas = document.createElement("canvas");
+      const w = 840;
+      const h = 760;
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+
+      // Background & card
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#e5e7eb";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(20, 20, w - 40, h - 40);
+
+      // Header
+      ctx.fillStyle = "#111827";
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillText("BIÊN NHẬN CHUYỂN KHOẢN", 48, 72);
+      ctx.fillStyle = "#6b7280";
+      ctx.font = "15px sans-serif";
+      ctx.fillText(r.listName || "Đóng Quỹ Lớp HYUTE", 48, 98);
+
+      // Status badge
+      const statusText = (r.status || "Đang xác nhận").toUpperCase();
+      const isConfirmed = statusText === "ĐÃ XÁC NHẬN";
+      ctx.fillStyle = isConfirmed ? "#f0fdf4" : "#fffbeb";
+      ctx.strokeStyle = isConfirmed ? "#15803d" : "#d97706";
+      ctx.lineWidth = 2;
+      ctx.fillRect(w - 238, 48, 190, 38);
+      ctx.strokeRect(w - 238, 48, 190, 38);
+      ctx.fillStyle = isConfirmed ? "#15803d" : "#b45309";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(statusText, w - 143, 72);
+      ctx.textAlign = "left";
+
+      // Divider
+      ctx.strokeStyle = "#e5e7eb";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(48, 120);
+      ctx.lineTo(w - 48, 120);
+      ctx.stroke();
+
+      // Amount box
+      ctx.fillStyle = "#f9fafb";
+      ctx.fillRect(48, 138, w - 96, 78);
+      ctx.strokeRect(48, 138, w - 96, 78);
+      ctx.fillStyle = "#6b7280";
+      ctx.font = "14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Số tiền đã khai báo chuyển khoản", w / 2, 166);
+      ctx.fillStyle = "#007a3d";
+      ctx.font = "bold 30px sans-serif";
+      ctx.fillText(new Intl.NumberFormat("vi-VN").format(r.amount || 0) + " đ", w / 2, 202);
+      ctx.textAlign = "left";
+
+      // Two-column body: details on left, compact bill thumbnail on right
+      const hasImg = Boolean(attachedImg && attachedImg.naturalWidth > 0);
+      const tableRightX = hasImg ? w - 280 : w - 48;
+
+      const rows = [
+        ["Mã biên nhận", r.id],
+        ["Thời gian gửi", r.timestamp],
+        ["Họ và tên", r.fullName],
+        ["Mã sinh viên", r.studentId],
+        ["Ngân hàng / Ví", r.bankName],
+        ["Số tài khoản", r.accountNumber],
+        ["Ghi chú", r.note || "—"],
+        ["Tệp bill", r.billFileName || "—"],
+        ["Trạng thái", r.status || "Đang xác nhận"]
+      ];
+      let y = 258;
+      for (const [label, val] of rows) {
+        ctx.fillStyle = "#6b7280";
+        ctx.font = "14px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(label, 48, y);
+
+        ctx.fillStyle = "#111827";
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(String(val).slice(0, hasImg ? 28 : 42), tableRightX, y);
+
+        ctx.strokeStyle = "#f3f4f6";
+        ctx.beginPath();
+        ctx.moveTo(48, y + 13);
+        ctx.lineTo(tableRightX, y + 13);
+        ctx.stroke();
+        y += 45;
+      }
+
+      if (hasImg) {
+        const boxX = w - 252;
+        const boxY = 238;
+        const boxW = 204;
+        const boxH = 380;
+        ctx.fillStyle = "#f9fafb";
+        ctx.fillRect(boxX, boxY, boxW, boxH);
+        ctx.strokeStyle = "#e5e7eb";
+        ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+        ctx.fillStyle = "#4b5563";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("ẢNH BILL ĐÍNH KÈM", boxX + boxW / 2, boxY + 24);
+
+        const maxW = boxW - 20;
+        const maxH = boxH - 48;
+        const scale = Math.min(maxW / attachedImg.naturalWidth, maxH / attachedImg.naturalHeight, 1);
+        const dw = Math.round(attachedImg.naturalWidth * scale);
+        const dh = Math.round(attachedImg.naturalHeight * scale);
+        const dx = boxX + Math.round((boxW - dw) / 2);
+        const dy = boxY + 36 + Math.round((maxH - dh) / 2);
+        ctx.drawImage(attachedImg, dx, dy, dw, dh);
+      }
+
+      // Footer
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#6b7280";
+      ctx.font = "13px sans-serif";
+      ctx.fillText("© 2026 NMD · Phát triển bởi Nguyễn Mạnh Dũng (Sinh viên ĐHCNKTHY - HYUTE) · manhdunghyute010708@gmail.com", w / 2, h - 40);
+
+      const link = document.createElement("a");
+      link.download = `bien-nhan-${r.id}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    }
+
+    function downloadReceiptAsPng(r) {
+      if (r.billPath && /\.(png|jpe?g|webp|gif)$/i.test(r.billPath)) {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => renderAndDownloadPng(r, img);
+        img.onerror = () => renderAndDownloadPng(r, null);
+        img.src = r.billPath;
+      } else {
+        renderAndDownloadPng(r, null);
+      }
+    }
+
+    document.getElementById("savePngBtn").addEventListener("click", () => {
+      if (currentReceipt) downloadReceiptAsPng(currentReceipt);
+    });
+
+    fetch("/api/public/receipt/" + encodeURIComponent(id))
+      .then((r) => r.json())
+      .then((data) => {
+        if (!data.ok) {
+          document.getElementById("receiptPaper").innerHTML = "<p style='text-align:center;padding:30px;'>Không tìm thấy biên nhận này.</p>";
+          return;
+        }
+        const r = data.receipt;
+        currentReceipt = r;
+        document.getElementById("rListName").textContent = r.listName;
+        document.getElementById("rId").textContent = r.id;
+        document.getElementById("rTime").textContent = r.timestamp;
+        document.getElementById("rName").textContent = r.fullName;
+        document.getElementById("rMsv").textContent = r.studentId;
+        document.getElementById("rBank").textContent = r.bankName;
+        document.getElementById("rAcc").textContent = r.accountNumber;
+        document.getElementById("rNote").textContent = r.note || "—";
+        document.getElementById("rBill").textContent = r.billFileName || "—";
+        document.getElementById("rAmount").textContent = new Intl.NumberFormat("vi-VN").format(r.amount || 0) + " đ";
+
+        const statusEl = document.getElementById("rStatus");
+        const statusText = r.status || "Đang xác nhận";
+        statusEl.textContent = statusText.toUpperCase();
+        document.getElementById("rStatusText").textContent = statusText;
+        if (statusText === "Đã xác nhận") {
+          statusEl.classList.add("confirmed");
+        }
+
+        if (r.billPath && /\.(png|jpe?g|webp|gif)$/i.test(r.billPath)) {
+          document.getElementById("rBillImg").src = r.billPath;
+          document.getElementById("rBillAttachment").hidden = false;
+          document.getElementById("detailGrid").classList.add("with-bill");
+        }
+
+        if (autoImage) {
+          setTimeout(() => downloadReceiptAsPng(r), 200);
+        } else if (autoPrint) {
+          setTimeout(() => window.print(), 350);
+        }
+      });
+  </script>
+</body>
+</html>

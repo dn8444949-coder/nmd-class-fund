@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đóng Quỹ Lớp - HYUTE</title>
+  <link rel="icon" href="/hyute_logo.jpg" type="image/jpeg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <!-- TRẠNG THÁI LINK BỊ KHÓA / ĐÃ XÓA -->
+    <div id="linkDisabledBox" style="padding: 54px 24px; text-align: center;" hidden>
+      <h2 style="margin: 0 0 8px;">Đường link đóng quỹ không khả dụng</h2>
+      <p id="linkDisabledReason" style="color: #6b7280; margin: 0;">Đường link này không tồn tại hoặc đã bị quản trị viên xóa/tạm khóa.</p>
+    </div>
+
+    <!-- FORM ĐÓNG QUỸ (Bố cục 2 cột giống bản vẽ) -->
+    <main id="paymentMain" class="tab-panel active">
+      <div class="sketch-grid">
+        <!-- CỘT TRÁI: Các dòng điền thông tin + Tải bill + Cam kết -->
+        <section class="left-column">
+          <div class="section-heading">
+            <h2>Thông tin sinh viên đóng quỹ</h2>
+            <p>Điền đầy đủ thông tin bên dưới. Dữ liệu sẽ tự động lưu vào trang tính ngay khi xác nhận.</p>
+          </div>
+
+          <form id="fund-form" novalidate>
+            <div class="lined-field">
+              <label for="fullName">Họ và tên <span class="req">*</span></label>
+              <input type="text" id="fullName" name="fullName" placeholder="Ví dụ: Nguyễn Văn An" required autocomplete="name" />
+            </div>
+
+            <div class="lined-field">
+              <label for="studentId">Mã sinh viên <span class="req">*</span></label>
+              <input type="text" id="studentId" name="studentId" placeholder="Ví dụ: 10124001" required />
+            </div>
+
+            <!-- NGÂN HÀNG / VÍ ĐIỆN TỬ: Thanh tìm kiếm nhỏ + Thanh trượt danh sách -->
+            <div class="lined-field">
+              <label for="bankSearchInput">Ngân hàng / Ví điện tử <span class="req">*</span></label>
+              <div class="bank-select-wrapper" id="bankDropdown">
+                <button type="button" class="bank-trigger" id="bankTrigger" aria-expanded="false">
+                  <span id="selectedBankText" class="placeholder">Chọn ngân hàng Việt Nam hoặc ví (MoMo, ZaloPay...)</span>
+                  <span class="chevron">▾</span>
+                </button>
+                <input type="hidden" id="bankName" name="bankName" required />
+
+                <div class="bank-popover" id="bankPopover" hidden>
+                  <div class="bank-search-box">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input
+                      type="text"
+                      id="bankSearchInput"
+                      placeholder="Tìm ngân hàng (VCB, MB, BIDV...) hoặc MoMo, ZaloPay..."
+                      autocomplete="off"
+                    />
+                  </div>
+                  <div class="bank-list-scroll" id="bankListScroll" role="listbox"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="lined-field">
+              <label for="accountNumber">Số tài khoản ngân hàng / SĐT ví <span class="req">*</span></label>
+              <input type="text" id="accountNumber" name="accountNumber" placeholder="Nhập số tài khoản hoặc SĐT dùng để chuyển khoản" required />
+            </div>
+
+            <div class="lined-field">
+              <label for="amountDisplay">Số tiền phải đóng (Cố định theo Admin)</label>
+              <input type="text" id="amountDisplay" readonly aria-label="Số tiền cố định phải đóng" style="background:#f3f4f6;font-weight:700;color:#007a3d;cursor:not-allowed;" value="100.000 đ (Cố định)" />
+              <input type="hidden" id="amount" name="amount" value="100000" />
+            </div>
+
+            <div class="amount-warning-box" role="alert">
+              <strong>CẢNH BÁO QUAN TRỌNG:</strong> Vui lòng chuyển khoản <strong>ĐÚNG</strong> số tiền quy định ở trên. Nếu chuyển <strong>thừa hoặc thiếu</strong>, giao dịch sẽ <strong>KHÔNG được xác nhận</strong> và bạn sẽ <strong>bị mất tiền</strong>.
+            </div>
+
+            <div class="lined-field">
+              <label for="note">Ghi chú (Không bắt buộc)</label>
+              <input type="text" id="note" name="note" placeholder="Ví dụ: Đóng quỹ lớp học kỳ 1" />
+            </div>
+
+            <!-- TẢI BILL CHUYỂN KHOẢN -->
+            <div class="upload-block">
+              <label>Tải bill chuyển khoản (Ảnh hoặc tệp PDF) <span class="req">*</span></label>
+              <div class="dropzone" id="dropzone">
+                <input type="file" id="billFile" accept="image/*,.pdf" aria-label="Tải lên tệp bill chuyển khoản" hidden />
+                <div class="dropzone-empty" id="dropzoneEmpty">
+                  <div class="upload-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  </div>
+                  <p><strong>Nhấn để chọn ảnh/tệp</strong> hoặc kéo thả bill vào đây</p>
+                  <span>Hỗ trợ JPG, PNG, WEBP, PDF (tối đa 10MB)</span>
+                </div>
+                <div class="dropzone-preview" id="dropzonePreview" hidden>
+                  <img id="billPreviewImg" alt="Xem trước bill" hidden />
+                  <div class="file-meta">
+                    <span id="billFileNameText">bill.png</span>
+                    <button type="button" class="remove-file-btn" id="removeFileBtn">✕ Xóa tệp</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- CAM KẾT Ở DƯỚI CÙNG -->
+            <div class="commitment-box">
+              <label class="checkbox-label">
+                <input type="checkbox" id="confirmed" name="confirmed" required />
+                <span>
+                  <strong>Cam kết:</strong> Tôi xin cam kết toàn bộ thông tin đã kê khai và hóa đơn (bill) chuyển khoản tải lên là hoàn toàn chính xác, đúng sự thật.
+                </span>
+              </label>
+            </div>
+
+            <div id="formAlert" class="form-alert" hidden></div>
+
+            <div id="receiptActionBox" style="margin-bottom:14px;padding:12px 14px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;" hidden>
+              <div>
+                <div style="font-size:13px;font-weight:700;color:#111827;">Biên nhận #<span id="lastReceiptId"></span> · <span style="color:#b45309;">Đang xác nhận</span></div>
+                <div style="font-size:12px;color:#6b7280;">Chọn lưu biên nhận dưới dạng ảnh PNG hoặc file PDF.</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a id="downloadReceiptImgBtn" href="#" target="_blank" class="btn-secondary" style="text-decoration:none;font-size:13px;padding:8px 12px;">Lưu Ảnh (PNG)</a>
+                <a id="downloadReceiptPdfBtn" href="#" target="_blank" class="btn-primary" style="text-decoration:none;font-size:13px;padding:8px 14px;">Lưu PDF</a>
+              </div>
+            </div>
+
+            <button type="submit" class="submit-btn" id="submitBtn">
+              <span class="btn-text">Xác nhận chuyển khoản &amp; Gửi lên trang tính</span>
+            </button>
+          </form>
+        </section>
+
+        <!-- ĐƯỜNG KẺ DỌC GIỮA 2 CỘT -->
+        <div class="vertical-divider"></div>
+
+        <!-- CỘT PHẢI: Phần X (Thông tin & Tiến độ quỹ) + Phần QR để trống -->
+        <aside class="right-column">
+          <div class="info-card">
+            <h3>Tổng quan Quỹ lớp</h3>
+
+            <div class="stats-grid">
+              <div class="stat-box">
+                <span class="stat-label">Đã đóng</span>
+                <strong class="stat-value" id="statCount">0 SV</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Tổng quỹ thu được</span>
+                <strong class="stat-value" id="statTotal">0 đ</strong>
+              </div>
+            </div>
+
+            <div class="transfer-syntax-box">
+              <div class="syntax-header">
+                <span>Cú pháp chuyển khoản gợi ý</span>
+                <button type="button" class="copy-btn" id="copySyntaxBtn">Sao chép</button>
+              </div>
+              <code id="syntaxPreview">MSV - Họ tên - Đóng quỹ lớp HYUTE</code>
+            </div>
+
+            <div class="recent-list-wrap">
+              <div class="recent-header">
+                <h4>Vừa xác nhận gần đây</h4>
+              </div>
+              <ul class="recent-list" id="recentList">
+                <li class="empty-recent">Chưa có sinh viên nào xác nhận.</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- PHẦN QR ĐỂ TRỐNG (Chờ người dùng gửi QR sau) -->
+          <div class="qr-card" id="qrCard">
+            <div class="qr-placeholder" id="qrPlaceholder">
+              <div class="qr-frame-icon">QR</div>
+              <h4>MÃ QR CHUYỂN KHOẢN</h4>
+              <p>Khu vực đặt mã QR đang để trống.<br />Sẽ tự động hiển thị khi quản trị viên cập nhật QR.</p>
+            </div>
+            <div class="qr-active" id="qrActive" hidden>
+              <h4>QUÉT MÃ QR ĐỂ ĐÓNG QUỸ</h4>
+              <img id="qrImage" alt="Mã QR đóng quỹ lớp" />
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-left-brand">
+        <img src="/nmd_logo.jpg" alt="NMD" class="footer-nmd-logo" />
+      </div>
+      <div class="footer-info">
+        <span>© 2026 NMD · Hệ thống hoạt động 24/24</span>
+        <span class="footer-sep">•</span>
+        <span>Phát triển bởi <strong>Nguyễn Mạnh Dũng</strong> <small style="font-size:11px;color:var(--muted);">(Sinh viên ĐHCNKTHY - HYUTE)</small></span>
+        <span class="footer-sep">•</span>
+        <span>Hợp tác: <a href="mailto:manhdunghyute010708@gmail.com" style="color:var(--brand);font-weight:600;text-decoration:none;">manhdunghyute010708@gmail.com</a></span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

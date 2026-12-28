@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: nmd-class-fund
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 3456
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ADMIN_USER
+        value: NguyenManhDung
+      - key: ADMIN_PASS
+        sync: false

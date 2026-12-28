@@ -1,0 +1,12 @@
+{
+  "name": "hyute-class-fund",
+  "version": "1.0.0",
+  "description": "Trang web đóng quỹ lớp HYUTE hoạt động 24/24, đồng bộ trang tính",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
