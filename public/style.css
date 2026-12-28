@@ -977,19 +977,29 @@ body {
   }
 
   .sketch-grid {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .right-column {
+    order: 1;
+    padding: 16px 16px 20px;
+  }
+
+  .qr-card {
+    order: -1;
+    min-height: 180px;
+    padding: 16px;
   }
 
   .vertical-divider {
+    order: 2;
     width: 100%;
     height: 1px;
   }
 
   .left-column {
-    padding: 18px 16px 24px;
-  }
-
-  .right-column {
+    order: 3;
     padding: 18px 16px 24px;
   }
 
