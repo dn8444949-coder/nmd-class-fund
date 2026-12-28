@@ -195,6 +195,7 @@ function renderLists() {
             </div>
             <div style="display:flex;gap:5px;">
               <button type="button" class="btn-sm" onclick="copyUrl('${fullUrl}', this)">Copy</button>
+              <button type="button" class="btn-sm" onclick="openLinkQr('${fullUrl}', '${lk.slug}')">QR Link</button>
               <button type="button" class="btn-sm" onclick="toggleLink('${lk.id}', ${!lk.active})">${lk.active ? "Khóa" : "Mở"}</button>
               <button type="button" class="btn-sm red" onclick="deleteLink('${lk.id}')">Xóa link</button>
             </div>
@@ -500,6 +501,46 @@ window.viewBill = (billPath, name) => {
   document.getElementById("billModal").hidden = false;
 };
 document.getElementById("closeBillModalBtn").addEventListener("click", () => (document.getElementById("billModal").hidden = true));
+
+let currentQrLinkUrl = "";
+let currentQrSlug = "";
+
+window.openLinkQr = (url, slug) => {
+  currentQrLinkUrl = url;
+  currentQrSlug = slug || "link";
+  const qrApi = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=10&data=${encodeURIComponent(url)}`;
+  document.getElementById("linkQrTitle").textContent = `Mã QR: /pay/${currentQrSlug}`;
+  document.getElementById("linkQrImg").src = qrApi;
+  document.getElementById("linkQrUrlText").textContent = url;
+  document.getElementById("linkQrModal").hidden = false;
+};
+
+document.getElementById("closeLinkQrBtn").addEventListener("click", () => {
+  document.getElementById("linkQrModal").hidden = true;
+});
+
+document.getElementById("copyLinkQrUrlBtn").addEventListener("click", async () => {
+  await navigator.clipboard.writeText(currentQrLinkUrl);
+  const btn = document.getElementById("copyLinkQrUrlBtn");
+  btn.textContent = "Đã chép ✓";
+  setTimeout(() => (btn.textContent = "Copy Link"), 1400);
+});
+
+document.getElementById("downloadLinkQrBtn").addEventListener("click", async () => {
+  const qrApi = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=12&data=${encodeURIComponent(currentQrLinkUrl)}`;
+  try {
+    const res = await fetch(qrApi);
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objUrl;
+    a.download = `qr-link-${currentQrSlug}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
+  } catch {
+    window.open(qrApi, "_blank");
+  }
+});
 
 document.getElementById("filterListSelect").addEventListener("change", renderTable);
 document.getElementById("adminSearch").addEventListener("input", renderTable);
