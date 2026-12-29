@@ -357,6 +357,37 @@ function csvEscape(value) {
   return str;
 }
 
+async function sendTelegramNotification(botToken, chatId, list, entry, origin) {
+  if (!botToken || !chatId) return { sent: false, reason: "not_configured" };
+  try {
+    const fullBillUrl = entry.billPath?.startsWith("http") ? entry.billPath : `${origin}${entry.billPath || ""}`;
+    const receiptUrl = `${origin}/receipt/${encodeURIComponent(entry.id)}`;
+    const text = [
+      `💰 CÓ NGƯỜI VỪA ĐÓNG TIỀN`,
+      `• Danh sách: ${list.name}`,
+      `• Họ và tên: ${entry.fullName}`,
+      `• Mã SV: ${entry.studentId}`,
+      `• Ngân hàng/Ví: ${entry.bankName}`,
+      `• Số TK: ${entry.accountNumber}`,
+      `• Số tiền: ${new Intl.NumberFormat("vi-VN").format(entry.amount || 0)} đ`,
+      `• Ghi chú: ${entry.note || "—"}`,
+      `• Trạng thái: ${entry.status || "Đang xác nhận"}`,
+      `• Thời gian: ${entry.timestamp}`,
+      `• Biên nhận: ${receiptUrl}`,
+      `• Ảnh bill: ${fullBillUrl}`
+    ].join("\n");
+
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text })
+    });
+    return { sent: res.ok, status: res.status };
+  } catch (err) {
+    return { sent: false, reason: err.message };
+  }
+}
+
 async function syncToGoogleSheet(webhookUrl, entry, origin) {
   if (!webhookUrl) return { synced: false, reason: "not_configured" };
   try {
@@ -619,10 +650,13 @@ const server = http.createServer(async (req, res) => {
       store.submissions.unshift(entry);
       writeStore(store);
 
-      const origin = `http://${req.headers.host || `localhost:${PORT}`}`;
+      const origin = `${req.headers["x-forwarded-proto"] || "http"}://${req.headers.host || `localhost:${PORT}`}`;
       const sheetSync = await syncToGoogleSheet(list.googleSheetWebhookUrl, entry, origin);
+      const tgToken = store.telegram?.botToken || process.env.TELEGRAM_BOT_TOKEN || "";
+      const tgChatId = store.telegram?.chatId || process.env.TELEGRAM_CHAT_ID || "";
+      const telegramNotify = await sendTelegramNotification(tgToken, tgChatId, list, entry, origin);
 
-      return sendJson(res, 200, { ok: true, entry, sheetSync });
+      return sendJson(res, 200, { ok: true, entry, sheetSync, telegramNotify });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: "Lỗi máy chủ: " + err.message });
     }
@@ -764,6 +798,40 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && pathname === "/api/admin/dashboard") {
       const store = readStore();
       return sendJson(res, 200, { ok: true, ...store });
+    }
+
+    if (req.method === "GET" && pathname === "/api/admin/telegram") {
+      const store = readStore();
+      return sendJson(res, 200, {
+        ok: true,
+        botToken: store.telegram?.botToken || process.env.TELEGRAM_BOT_TOKEN || "",
+        chatId: store.telegram?.chatId || process.env.TELEGRAM_CHAT_ID || ""
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/admin/telegram") {
+      const body = JSON.parse((await readBody(req, 16 * 1024)) || "{}");
+      const botToken = String(body.botToken || "").trim();
+      const chatId = String(body.chatId || "").trim();
+      const store = readStore();
+      store.telegram = { botToken, chatId };
+      writeStore(store);
+
+      if (body.test && botToken && chatId) {
+        const resTg = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: "✅ Kết nối Bot thông báo NMD Pay thành công! Mọi giao dịch mới sẽ được báo về đây ngay lập tức."
+          })
+        });
+        if (!resTg.ok) {
+          const errText = await resTg.text();
+          return sendJson(resTg.status, 400, { ok: false, error: "Gửi thử Telegram thất bại: " + errText });
+        }
+      }
+      return sendJson(res, 200, { ok: true });
     }
 
     // Create new list

@@ -71,6 +71,7 @@
       </div>
       <nav class="header-nav">
         <button type="button" class="nav-btn" id="openAdminsModalBtn" hidden>Quản lý Admin</button>
+        <button type="button" class="nav-btn" id="openTelegramModalBtn">Bot Telegram</button>
         <a href="/api/admin/export.csv" id="exportCsvBtn" class="export-btn" download>⬇ Xuất Excel (.CSV)</a>
         <button type="button" class="nav-btn outline" id="logoutBtn">Đăng xuất</button>
       </nav>
@@ -358,6 +359,32 @@
           <button type="button" class="btn-secondary" id="copyLinkQrUrlBtn">Copy Link</button>
           <button type="button" class="btn-primary" id="downloadLinkQrBtn">Tải ảnh QR (.PNG)</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CẤU HÌNH BOT TELEGRAM -->
+  <div class="modal-backdrop" id="telegramModal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Bot Telegram thông báo người đóng tiền</h3>
+        <button type="button" class="close-modal" id="closeTelegramModalBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-top:0;color:var(--ink-secondary);">Khi có sinh viên xác nhận chuyển tiền, bot sẽ gửi ngay thông tin + link ảnh bill về Telegram của bạn.</p>
+        <div class="lined-field">
+          <label for="tgBotToken">Bot Token (lấy từ @BotFather)</label>
+          <input type="text" id="tgBotToken" placeholder="VD: 123456789:ABCDefGhIJKlmNoPQRsTUVwxyZ" />
+        </div>
+        <div class="lined-field">
+          <label for="tgChatId">Chat ID nhận thông báo (lấy từ @userinfobot)</label>
+          <input type="text" id="tgChatId" placeholder="VD: 987654321" />
+        </div>
+        <div id="tgModalMsg" class="config-msg" hidden></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-secondary" id="cancelTelegramModalBtn">Đóng</button>
+        <button type="button" class="btn-primary" id="saveTelegramBtn">Lưu &amp; Gửi thử Telegram</button>
       </div>
     </div>
   </div>

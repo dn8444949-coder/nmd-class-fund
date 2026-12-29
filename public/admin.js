@@ -92,6 +92,30 @@ document.getElementById("closeAdminsModalBtn").addEventListener("click", () => {
   document.getElementById("adminsModal").hidden = true;
 });
 
+document.getElementById("openTelegramModalBtn").addEventListener("click", async () => {
+  document.getElementById("tgModalMsg").hidden = true;
+  const data = await apiFetch("/api/admin/telegram");
+  document.getElementById("tgBotToken").value = data.botToken || "";
+  document.getElementById("tgChatId").value = data.chatId || "";
+  document.getElementById("telegramModal").hidden = false;
+});
+document.getElementById("closeTelegramModalBtn").addEventListener("click", () => (document.getElementById("telegramModal").hidden = true));
+document.getElementById("cancelTelegramModalBtn").addEventListener("click", () => (document.getElementById("telegramModal").hidden = true));
+
+document.getElementById("saveTelegramBtn").addEventListener("click", async () => {
+  const botToken = document.getElementById("tgBotToken").value.trim();
+  const chatId = document.getElementById("tgChatId").value.trim();
+  const msgEl = document.getElementById("tgModalMsg");
+  msgEl.hidden = true;
+  await apiFetch("/api/admin/telegram", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ botToken, chatId, test: Boolean(botToken && chatId) })
+  });
+  msgEl.textContent = botToken && chatId ? "Đã lưu và gửi tin nhắn thử tới Telegram!" : "Đã lưu cấu hình Telegram!";
+  msgEl.hidden = false;
+});
+
 document.getElementById("createAdminForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   document.getElementById("adminsModalAlert").hidden = true;
