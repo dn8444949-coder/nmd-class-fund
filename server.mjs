@@ -396,13 +396,30 @@ function findPublicQrFallback() {
   return "";
 }
 
+let lastSupabasePingAt = 0;
+
 const server = http.createServer(async (req, res) => {
   try {
   const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const pathname = decodeURIComponent(reqUrl.pathname);
 
   if (req.method === "GET" && pathname === "/health") {
-    return sendJson(res, 200, { status: "ok", uptime: process.uptime() });
+    let supabaseAlive = !USE_SUPABASE;
+    if (USE_SUPABASE) {
+      const now = Date.now();
+      if (now - lastSupabasePingAt > 10 * 60 * 1000) {
+        lastSupabasePingAt = now;
+        try {
+          await supabaseKvGet("store");
+          supabaseAlive = true;
+        } catch {
+          supabaseAlive = false;
+        }
+      } else {
+        supabaseAlive = true;
+      }
+    }
+    return sendJson(res, 200, { status: "ok", uptime: process.uptime(), supabaseAlive });
   }
 
   // ==================== PUBLIC PAYMENT ROUTES ====================
