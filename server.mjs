@@ -2,7 +2,10 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import dns from "node:dns";
 import { fileURLToPath } from "node:url";
+
+dns.setDefaultResultOrder("ipv4first");
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -828,7 +831,7 @@ const server = http.createServer(async (req, res) => {
         });
         if (!resTg.ok) {
           const errText = await resTg.text();
-          return sendJson(resTg.status, 400, { ok: false, error: "Gửi thử Telegram thất bại: " + errText });
+          return sendJson(res, 400, { ok: false, error: "Gửi thử Telegram thất bại: " + errText });
         }
       }
       return sendJson(res, 200, { ok: true });
