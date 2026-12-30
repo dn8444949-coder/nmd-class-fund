@@ -1,8 +1,110 @@
+const VIETQR_BANKS = [
+  { bin: "", name: "-- Chọn ngân hàng nhận --" },
+  { bin: "970422", name: "MB Bank (Quân đội)" },
+  { bin: "970436", name: "Vietcombank (VCB)" },
+  { bin: "970418", name: "BIDV" },
+  { bin: "970415", name: "VietinBank" },
+  { bin: "970405", name: "Agribank" },
+  { bin: "970407", name: "Techcombank" },
+  { bin: "970416", name: "ACB (Á Châu)" },
+  { bin: "970432", name: "VPBank" },
+  { bin: "970423", name: "TPBank" },
+  { bin: "970403", name: "Sacombank" },
+  { bin: "970437", name: "HDBank" },
+  { bin: "970441", name: "VIB" },
+  { bin: "970443", name: "SHB" },
+  { bin: "970426", name: "MSB" },
+  { bin: "970448", name: "OCB" },
+  { bin: "970440", name: "SeABank" },
+  { bin: "970431", name: "Eximbank" },
+  { bin: "970449", name: "LPBank" },
+  { bin: "970428", name: "Nam A Bank" },
+  { bin: "970409", name: "Bac A Bank" },
+  { bin: "970425", name: "ABBank" },
+  { bin: "970454", name: "BVBank (Bản Việt)" },
+  { bin: "970433", name: "VietBank" },
+  { bin: "970427", name: "VietABank" },
+  { bin: "970419", name: "NCB" },
+  { bin: "970412", name: "PVcomBank" },
+  { bin: "970430", name: "PGBank" },
+  { bin: "970452", name: "Kienlongbank" },
+  { bin: "970400", name: "Saigonbank" },
+  { bin: "970438", name: "BaoViet Bank" },
+  { bin: "970414", name: "MBV (OceanBank)" },
+  { bin: "970458", name: "UOB Việt Nam" },
+  { bin: "970424", name: "Shinhan Bank" },
+  { bin: "970457", name: "Woori Bank" },
+  { bin: "546034", name: "Cake by VPBank" },
+  { bin: "546035", name: "Ubank by VPBank" },
+  { bin: "963388", name: "Timo by BVBank" }
+];
+
+function populateBankBinSelects() {
+  const html = VIETQR_BANKS.map((b) => `<option value="${b.bin}">${b.name}${b.bin ? ` (${b.bin})` : ""}</option>`).join("");
+  document.getElementById("newListBankBin").innerHTML = html;
+  document.getElementById("editListBankBin").innerHTML = html;
+}
+populateBankBinSelects();
+
+function parseTlv(str) {
+  const map = {};
+  let i = 0;
+  while (i + 4 <= str.length) {
+    const tag = str.slice(i, i + 2);
+    const len = parseInt(str.slice(i + 2, i + 4), 10);
+    if (Number.isNaN(len) || i + 4 + len > str.length) break;
+    map[tag] = str.slice(i + 4, i + 4 + len);
+    i += 4 + len;
+  }
+  return map;
+}
+
+function parseVietQrString(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  const root = parseTlv(raw);
+  const tag38 = root["38"];
+  if (!tag38) return null;
+  const t38 = parseTlv(tag38);
+  const sub01 = t38["01"] ? parseTlv(t38["01"]) : null;
+  if (!sub01) return null;
+  const bin = sub01["00"] || "";
+  const account = sub01["01"] || "";
+  if (!bin || !account) return null;
+  return {
+    bin,
+    account,
+    owner: root["59"] || ""
+  };
+}
+
+function decodeQrFromDataUrl(dataUrl) {
+  return new Promise((resolve) => {
+    if (typeof window.jsQR !== "function") return resolve(null);
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 900;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = window.jsQR(imgData.data, canvas.width, canvas.height);
+      resolve(code ? parseVietQrString(code.data) : null);
+    };
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+
 let adminData = { lists: [], links: [], submissions: [] };
 let pendingQrBase64 = "";
 let pendingLogoBase64 = "";
+let pendingMomoQrBase64 = "";
 let createQrBase64 = "";
 let createLogoBase64 = "";
+let createMomoQrBase64 = "";
 
 const loginView = document.getElementById("loginView");
 const dashboardView = document.getElementById("dashboardView");
@@ -97,6 +199,7 @@ document.getElementById("openTelegramModalBtn").addEventListener("click", async 
   const data = await apiFetch("/api/admin/telegram");
   document.getElementById("tgBotToken").value = data.botToken || "";
   document.getElementById("tgChatId").value = data.chatId || "";
+  document.getElementById("tgAutoSummary").checked = Boolean(data.autoDailySummary);
   document.getElementById("telegramModal").hidden = false;
 });
 document.getElementById("closeTelegramModalBtn").addEventListener("click", () => (document.getElementById("telegramModal").hidden = true));
@@ -105,15 +208,50 @@ document.getElementById("cancelTelegramModalBtn").addEventListener("click", () =
 document.getElementById("saveTelegramBtn").addEventListener("click", async () => {
   const botToken = document.getElementById("tgBotToken").value.trim();
   const chatId = document.getElementById("tgChatId").value.trim();
+  const autoDailySummary = document.getElementById("tgAutoSummary").checked;
   const msgEl = document.getElementById("tgModalMsg");
   msgEl.hidden = true;
   await apiFetch("/api/admin/telegram", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ botToken, chatId, test: Boolean(botToken && chatId) })
+    body: JSON.stringify({ botToken, chatId, autoDailySummary, test: Boolean(botToken && chatId) })
   });
   msgEl.textContent = botToken && chatId ? "Đã lưu và gửi tin nhắn thử tới Telegram!" : "Đã lưu cấu hình Telegram!";
   msgEl.hidden = false;
+});
+
+document.getElementById("sendSummaryNowBtn").addEventListener("click", async () => {
+  const msgEl = document.getElementById("tgModalMsg");
+  msgEl.hidden = true;
+  await apiFetch("/api/admin/telegram-summary", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ listId: document.getElementById("filterListSelect").value || "" })
+  });
+  msgEl.textContent = "Đã gửi báo cáo tổng kết vào Telegram ngay!";
+  msgEl.hidden = false;
+});
+
+// Auto-Verify Webhook Modal
+document.getElementById("openAutoVerifyModalBtn").addEventListener("click", async () => {
+  document.getElementById("autoVerifyMsg").hidden = true;
+  document.getElementById("bankWebhookUrlDisplay").value = `${window.location.origin}/api/webhook/bank-tx`;
+  const data = await apiFetch("/api/admin/bank-webhook");
+  document.getElementById("bankWebhookSecret").value = data.secret || "";
+  document.getElementById("autoVerifyModal").hidden = false;
+});
+document.getElementById("closeAutoVerifyBtn").addEventListener("click", () => (document.getElementById("autoVerifyModal").hidden = true));
+document.getElementById("closeAutoVerifyBtn2").addEventListener("click", () => (document.getElementById("autoVerifyModal").hidden = true));
+document.getElementById("saveAutoVerifyBtn").addEventListener("click", async () => {
+  const secret = document.getElementById("bankWebhookSecret").value.trim();
+  await apiFetch("/api/admin/bank-webhook", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secret })
+  });
+  const msg = document.getElementById("autoVerifyMsg");
+  msg.textContent = "Đã lưu mã bảo mật Webhook tự động duyệt!";
+  msg.hidden = false;
 });
 
 document.getElementById("createAdminForm").addEventListener("submit", async (e) => {
@@ -233,7 +371,7 @@ function renderLists() {
           <div>
             <strong>${l.name}</strong>
             <div style="font-size:12px;color:#6b7280;">
-              ${formatVND(l.defaultAmount)} · ${count} lượt nộp · QR: ${l.qrImageUrl ? "Đã có" : "Trống"}${l.studentIdPrefix ? ` · MSV: ${l.studentIdPrefix}+${l.studentIdSuffixDigits} số` : ""}
+              ${formatVND(l.defaultAmount)} · ${count} lượt nộp · QR: ${l.enableDynamicQr && l.bankBin && l.bankAccount ? "VietQR Động" : l.qrImageUrl ? "QR Tĩnh" : "Trống"}${l.studentIdPrefix ? ` · MSV: ${l.studentIdPrefix}+${l.studentIdSuffixDigits} số` : ""}
             </div>
           </div>
           <div style="display:flex;gap:6px;flex-shrink:0;">
@@ -258,6 +396,7 @@ function renderTable() {
     return (
       normalizeText(s.fullName).includes(q) ||
       normalizeText(s.studentId).includes(q) ||
+      normalizeText(s.phone || "").includes(q) ||
       normalizeText(s.bankName).includes(q)
     );
   });
@@ -268,7 +407,7 @@ function renderTable() {
 
   const tbody = document.getElementById("adminTableBody");
   if (rows.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="11" class="empty-row">Chưa có dữ liệu giao dịch.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="12" class="empty-row">Chưa có dữ liệu giao dịch.</td></tr>`;
     return;
   }
 
@@ -284,6 +423,7 @@ function renderTable() {
       <td>${listMap[s.listId] || s.listId}</td>
       <td><strong>${s.fullName}</strong></td>
       <td>${s.studentId}</td>
+      <td>${s.phone || "—"}</td>
       <td>${s.bankName}</td>
       <td>${s.accountNumber}</td>
       <td><strong>${formatVND(s.amount)}</strong></td>
@@ -315,16 +455,93 @@ document.getElementById("newListLogoFile").addEventListener("change", (e) => {
   reader.readAsDataURL(file);
 });
 
+const BANK_COLORS = {
+  "970422": "#141ed2",
+  "970436": "#00703c",
+  "970418": "#006b68",
+  "970415": "#005993",
+  "970405": "#ae1c3f",
+  "970407": "#d9232e",
+  "970416": "#0066b3",
+  "970432": "#009245",
+  "970423": "#7b2cbf",
+  "970403": "#0054a6",
+  "970437": "#be1e2d",
+  "970441": "#0066b3",
+  "970443": "#f37021",
+  "970426": "#f05a22",
+  "970448": "#008744",
+  "970440": "#c8102e"
+};
+
+const THIRD_PARTY_COLORS = {
+  "Ví MoMo": "#ae2070",
+  "ZaloPay": "#0068ff",
+  "Viettel Money": "#ee0033",
+  "ShopeePay": "#ee4d2d",
+  "VNPay": "#005baa",
+  "App bên thứ 3": "#475569"
+};
+
+let currentCreatePanelMode = "nh";
+
+function switchCreatePaymentPanel(mode) {
+  currentCreatePanelMode = mode;
+  const isNh = mode === "nh";
+  document.getElementById("createPanelNh").hidden = !isNh;
+  document.getElementById("createPanelBt3").hidden = isNh;
+  const nhBtn = document.getElementById("modeSwitchNh");
+  const bt3Btn = document.getElementById("modeSwitchBt3");
+  const nhColor = BANK_COLORS[document.getElementById("newListBankBin").value] || "var(--brand)";
+  const bt3Color = THIRD_PARTY_COLORS[document.getElementById("newListThirdPartyApp").value] || "#ae2070";
+
+  nhBtn.parentElement.style.borderColor = isNh ? nhColor : bt3Color;
+  bt3Btn.style.borderLeftColor = isNh ? nhColor : bt3Color;
+  nhBtn.style.background = isNh ? nhColor : "#fff";
+  nhBtn.style.color = isNh ? "#fff" : "var(--ink)";
+  bt3Btn.style.background = !isNh ? bt3Color : "#fff";
+  bt3Btn.style.color = !isNh ? "#fff" : "var(--ink)";
+}
+document.getElementById("modeSwitchNh").addEventListener("click", () => switchCreatePaymentPanel("nh"));
+document.getElementById("modeSwitchBt3").addEventListener("click", () => switchCreatePaymentPanel("bt3"));
+document.getElementById("newListBankBin").addEventListener("change", () => switchCreatePaymentPanel(currentCreatePanelMode));
+document.getElementById("newListThirdPartyApp").addEventListener("change", () => switchCreatePaymentPanel(currentCreatePanelMode));
+
+document.getElementById("newListMomoQrFile").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) { createMomoQrBase64 = ""; return; }
+  const reader = new FileReader();
+  reader.onload = () => (createMomoQrBase64 = reader.result);
+  reader.readAsDataURL(file);
+});
+
 document.getElementById("newListQrFile").addEventListener("change", (e) => {
   const file = e.target.files[0];
-  if (!file) { createQrBase64 = ""; return; }
+  const statusEl = document.getElementById("newQrDecodeStatus");
+  if (!file) { createQrBase64 = ""; statusEl.hidden = true; return; }
   if (file.size > 10 * 1024 * 1024) {
     e.target.value = "";
     createQrBase64 = "";
     return showAdminError("Ảnh QR vượt quá 10MB.", "createListAlert");
   }
   const reader = new FileReader();
-  reader.onload = () => (createQrBase64 = reader.result);
+  reader.onload = async () => {
+    createQrBase64 = reader.result;
+    const parsed = await decodeQrFromDataUrl(reader.result);
+    statusEl.hidden = false;
+    if (parsed) {
+      document.getElementById("newListBankBin").value = parsed.bin;
+      document.getElementById("newListBankAccount").value = parsed.account;
+      if (parsed.owner) document.getElementById("newListAccountOwner").value = parsed.owner;
+      document.getElementById("newListDynamicQr").checked = true;
+      switchCreatePaymentPanel("nh");
+      statusEl.className = "qr-decode-status ok";
+      statusEl.textContent = `✓ Đã tự động đọc STK ${parsed.account} (Mã NH: ${parsed.bin}) từ ảnh QR — Sẵn sàng tạo VietQR Động!`;
+    } else {
+      statusEl.className = "qr-decode-status warn";
+      statusEl.textContent = "Không đọc được mã VietQR từ ảnh (có thể do ảnh mờ hoặc ví khác). Bạn vẫn có thể chọn Ngân hàng + nhập STK ở dưới để tạo QR Động, hoặc dùng ảnh QR tĩnh này.";
+    }
+  };
   reader.onerror = () => showAdminError("Không đọc được tệp ảnh QR.", "createListAlert");
   reader.readAsDataURL(file);
 });
@@ -339,6 +556,13 @@ document.getElementById("createListForm").addEventListener("submit", async (e) =
     slug: document.getElementById("newListSlug").value.trim(),
     studentIdPrefix: document.getElementById("newListMsvPrefix").value.replace(/\.+$/, "").trim(),
     studentIdSuffixDigits: Number(document.getElementById("newListMsvDigits").value) || 3,
+    bankBin: document.getElementById("newListBankBin").value.trim(),
+    bankAccount: document.getElementById("newListBankAccount").value.trim(),
+    accountOwner: document.getElementById("newListAccountOwner").value.trim(),
+    enableDynamicQr: document.getElementById("newListDynamicQr").checked,
+    thirdPartyApp: document.getElementById("newListThirdPartyApp").value,
+    momoPhone: document.getElementById("newListMomoPhone").value.trim(),
+    momoOwner: document.getElementById("newListMomoOwner").value.trim(),
     googleSheetWebhookUrl: document.getElementById("newListWebhook").value.trim(),
     maxSubmissions: document.getElementById("newListMaxSubs").value ? Number(document.getElementById("newListMaxSubs").value) : null,
     expiresAt: document.getElementById("newListExpires").value || "",
@@ -347,10 +571,14 @@ document.getElementById("createListForm").addEventListener("submit", async (e) =
     createLink: true
   };
   if (!payload.name) {
-    return showAdminError("Vui lòng nhập Tên danh sách / Đợt đóng quỹ.", "createListAlert");
+    return showAdminError("Vui lòng nhập Tên đợt đóng tiền.", "createListAlert");
+  }
+  if (payload.enableDynamicQr && (!payload.bankBin || !payload.bankAccount)) {
+    return showAdminError("Để bật VietQR Động, vui lòng chọn Ngân hàng nhận và nhập Số tài khoản nhận.", "createListAlert");
   }
   if (createLogoBase64) payload.logoBase64 = createLogoBase64;
   if (createQrBase64) payload.qrBase64 = createQrBase64;
+  if (createMomoQrBase64) payload.momoQrBase64 = createMomoQrBase64;
 
   try {
     await apiFetch(
@@ -365,6 +593,8 @@ document.getElementById("createListForm").addEventListener("submit", async (e) =
     e.target.reset();
     createLogoBase64 = "";
     createQrBase64 = "";
+    createMomoQrBase64 = "";
+    document.getElementById("newQrDecodeStatus").hidden = true;
     document.getElementById("newListDesc").value = "Được tạo bởi Nguyễn Mạnh Dũng - Sinh viên ĐHCNKTHY (HYUTE)";
     document.getElementById("newListAmount").value = "100000";
     document.getElementById("newListMsvDigits").value = "3";
@@ -423,6 +653,7 @@ window.openEditList = (id) => {
   if (!list) return;
   pendingQrBase64 = "";
   pendingLogoBase64 = "";
+  pendingMomoQrBase64 = "";
   document.getElementById("editListId").value = list.id;
   document.getElementById("editListName").value = list.name;
   document.getElementById("editListDesc").value = list.description || "";
@@ -432,10 +663,23 @@ window.openEditList = (id) => {
   document.getElementById("editListMsvDigits").value = list.studentIdSuffixDigits || 3;
   updateMsvRulePreview();
   document.getElementById("editListWebhook").value = list.googleSheetWebhookUrl || "";
+  document.getElementById("editListBankBin").value = list.bankBin || "";
+  document.getElementById("editListBankAccount").value = list.bankAccount || "";
+  document.getElementById("editListAccountOwner").value = list.accountOwner || "";
+  document.getElementById("editListDynamicQr").checked = Boolean(list.enableDynamicQr);
+  document.getElementById("editListThirdPartyApp").value = list.thirdPartyApp || "Ví MoMo";
+  document.getElementById("editListMomoPhone").value = list.momoPhone || "";
+  document.getElementById("editListMomoOwner").value = list.momoOwner || "";
+  document.getElementById("editListMomoQrFile").value = "";
+  document.getElementById("editQrDecodeStatus").hidden = true;
   document.getElementById("editListQrFile").value = "";
   const qrPrev = document.getElementById("editListQrPreview");
   const qrEmpty = document.getElementById("editListQrEmpty");
-  if (list.qrImageUrl) {
+  if (list.enableDynamicQr && list.bankBin && list.bankAccount) {
+    qrPrev.src = `https://img.vietqr.io/image/${list.bankBin}-${encodeURIComponent(list.bankAccount)}-compact2.png?amount=${list.defaultAmount || 100000}`;
+    qrPrev.hidden = false;
+    qrEmpty.hidden = true;
+  } else if (list.qrImageUrl) {
     qrPrev.src = list.qrImageUrl;
     qrPrev.hidden = false;
     qrEmpty.hidden = true;
@@ -449,14 +693,29 @@ window.openEditList = (id) => {
 
 document.getElementById("editListQrFile").addEventListener("change", (e) => {
   const file = e.target.files[0];
-  if (!file) return;
+  const statusEl = document.getElementById("editQrDecodeStatus");
+  if (!file) { statusEl.hidden = true; return; }
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     pendingQrBase64 = reader.result;
     const qrPrev = document.getElementById("editListQrPreview");
     qrPrev.src = reader.result;
     qrPrev.hidden = false;
     document.getElementById("editListQrEmpty").hidden = true;
+
+    const parsed = await decodeQrFromDataUrl(reader.result);
+    statusEl.hidden = false;
+    if (parsed) {
+      document.getElementById("editListBankBin").value = parsed.bin;
+      document.getElementById("editListBankAccount").value = parsed.account;
+      if (parsed.owner) document.getElementById("editListAccountOwner").value = parsed.owner;
+      document.getElementById("editListDynamicQr").checked = true;
+      statusEl.className = "qr-decode-status ok";
+      statusEl.textContent = `✓ Đã tự động đọc STK ${parsed.account} (Mã NH: ${parsed.bin}) — Sẵn sàng tạo VietQR Động!`;
+    } else {
+      statusEl.className = "qr-decode-status warn";
+      statusEl.textContent = "Không tự đọc được VietQR từ ảnh. Bạn có thể chọn Ngân hàng + nhập STK bên dưới để bật VietQR Động.";
+    }
   };
   reader.readAsDataURL(file);
 });
@@ -467,6 +726,27 @@ document.getElementById("editListLogoFile").addEventListener("change", (e) => {
   const reader = new FileReader();
   reader.onload = () => (pendingLogoBase64 = reader.result);
   reader.readAsDataURL(file);
+});
+
+document.getElementById("editListMomoQrFile").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) { pendingMomoQrBase64 = ""; return; }
+  const reader = new FileReader();
+  reader.onload = () => (pendingMomoQrBase64 = reader.result);
+  reader.readAsDataURL(file);
+});
+
+document.getElementById("clearMomoQrBtn").addEventListener("click", async () => {
+  const id = document.getElementById("editListId").value;
+  await apiFetch(`/api/admin/lists/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ clearMomoQr: true })
+  });
+  pendingMomoQrBase64 = "";
+  document.getElementById("editListMsg").hidden = false;
+  document.getElementById("editListMsg").textContent = "Đã xóa ảnh QR MoMo!";
+  await loadDashboard();
 });
 
 document.getElementById("resetLogoBtn").addEventListener("click", async () => {
@@ -502,10 +782,18 @@ document.getElementById("saveEditListBtn").addEventListener("click", async () =>
     defaultAmount: Number(document.getElementById("editListAmount").value) || 100000,
     studentIdPrefix: document.getElementById("editListMsvPrefix").value.replace(/\.+$/, "").trim(),
     studentIdSuffixDigits: Number(document.getElementById("editListMsvDigits").value) || 3,
+    bankBin: document.getElementById("editListBankBin").value.trim(),
+    bankAccount: document.getElementById("editListBankAccount").value.trim(),
+    accountOwner: document.getElementById("editListAccountOwner").value.trim(),
+    enableDynamicQr: document.getElementById("editListDynamicQr").checked,
+    thirdPartyApp: document.getElementById("editListThirdPartyApp").value,
+    momoPhone: document.getElementById("editListMomoPhone").value.trim(),
+    momoOwner: document.getElementById("editListMomoOwner").value.trim(),
     googleSheetWebhookUrl: document.getElementById("editListWebhook").value.trim()
   };
   if (pendingQrBase64) payload.qrBase64 = pendingQrBase64;
   if (pendingLogoBase64) payload.logoBase64 = pendingLogoBase64;
+  if (pendingMomoQrBase64) payload.momoQrBase64 = pendingMomoQrBase64;
   const res = await fetch(`/api/admin/lists/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -594,11 +882,11 @@ document.getElementById("downloadLinkQrBtn").addEventListener("click", async () 
 
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = "#007a3d";
+      ctx.strokeStyle = "#1e3a8a";
       ctx.lineWidth = 4;
       ctx.strokeRect(18, 18, w - 36, h - 36);
 
-      ctx.fillStyle = "#007a3d";
+      ctx.fillStyle = "#1e3a8a";
       ctx.font = "bold 18px sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("QUÉT MÃ QR ĐỂ MỞ LINK", w / 2, 58);

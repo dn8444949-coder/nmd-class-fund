@@ -13,8 +13,8 @@
     body {
       margin: 0;
       font-family: "Be Vietnam Pro", system-ui, sans-serif;
-      background: #f3f4f6;
-      color: #111827;
+      background: #f1f5f9;
+      color: #0f172a;
       padding: 24px 16px;
     }
     .toolbar {
@@ -38,8 +38,8 @@
       text-decoration: none;
     }
     .btn.primary {
-      background: #007a3d;
-      border-color: #007a3d;
+      background: #1e3a8a;
+      border-color: #1e3a8a;
       color: #fff;
     }
     .receipt-paper {
@@ -69,7 +69,7 @@
       width: 52px;
       height: 52px;
       border-radius: 50%;
-      border: 2px solid #007a3d;
+      border: 2px solid #1e3a8a;
     }
     .brand h1 { margin: 0; font-size: 17px; }
     .brand p { margin: 2px 0 0; font-size: 12.5px; color: #6b7280; }
@@ -98,8 +98,8 @@
       border-radius: 8px;
       text-align: center;
     }
-    .amount-banner span { font-size: 12.5px; color: #6b7280; display: block; }
-    .amount-banner strong { font-size: 26px; color: #007a3d; }
+    .amount-banner span { font-size: 12.5px; color: #64748b; display: block; }
+    .amount-banner strong { font-size: 26px; color: #1e3a8a; }
     .detail-table {
       width: 100%;
       border-collapse: collapse;
@@ -208,6 +208,7 @@
         <tr><td>Thời gian gửi</td><td id="rTime">—</td></tr>
         <tr><td>Họ và tên sinh viên</td><td id="rName">—</td></tr>
         <tr><td>Mã sinh viên</td><td id="rMsv">—</td></tr>
+        <tr><td>Số điện thoại</td><td id="rPhone">—</td></tr>
         <tr><td>Ngân hàng / Ví</td><td id="rBank">—</td></tr>
         <tr><td>Số tài khoản / SĐT ví</td><td id="rAcc">—</td></tr>
         <tr><td>Ghi chú</td><td id="rNote">—</td></tr>
@@ -290,7 +291,7 @@
       ctx.font = "14px sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("Số tiền đã khai báo chuyển khoản", w / 2, 166);
-      ctx.fillStyle = "#007a3d";
+      ctx.fillStyle = "#1e3a8a";
       ctx.font = "bold 30px sans-serif";
       ctx.fillText(new Intl.NumberFormat("vi-VN").format(r.amount || 0) + " đ", w / 2, 202);
       ctx.textAlign = "left";
@@ -397,6 +398,7 @@
         document.getElementById("rTime").textContent = r.timestamp;
         document.getElementById("rName").textContent = r.fullName;
         document.getElementById("rMsv").textContent = r.studentId;
+        document.getElementById("rPhone").textContent = r.phone || "—";
         document.getElementById("rBank").textContent = r.bankName;
         document.getElementById("rAcc").textContent = r.accountNumber;
         document.getElementById("rNote").textContent = r.note || "—";

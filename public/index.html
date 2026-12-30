@@ -54,6 +54,11 @@
               <input type="text" id="studentId" name="studentId" placeholder="Ví dụ: 10124001" required />
             </div>
 
+            <div class="lined-field">
+              <label for="phone">Số điện thoại <span class="req">*</span></label>
+              <input type="tel" id="phone" name="phone" placeholder="Ví dụ: 0912345678" required autocomplete="tel" />
+            </div>
+
             <!-- NGÂN HÀNG / VÍ ĐIỆN TỬ: Thanh tìm kiếm nhỏ + Thanh trượt danh sách -->
             <div class="lined-field">
               <label for="bankSearchInput">Ngân hàng / Ví điện tử <span class="req">*</span></label>
@@ -84,9 +89,23 @@
               <input type="text" id="accountNumber" name="accountNumber" placeholder="Nhập số tài khoản hoặc SĐT dùng để chuyển khoản" required />
             </div>
 
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
+              <button type="button" id="confirmInfoBtn" class="btn-primary" style="padding:10px 16px;font-size:13.5px;">
+                Xác nhận thông tin &amp; Hiện mã QR
+              </button>
+              <button type="button" id="editInfoBtn" class="btn-secondary" style="padding:9px 14px;font-size:13px;" hidden>
+                Sửa lại thông tin
+              </button>
+              <span id="infoConfirmedBadge" style="font-size:12.5px;font-weight:600;color:var(--brand);" hidden>
+                ✓ Đã xác nhận thông tin
+              </span>
+            </div>
+
+            <div id="mobileQrMount" style="margin-bottom:16px;"></div>
+
             <div class="lined-field">
               <label for="amountDisplay">Số tiền phải đóng (Cố định theo Admin)</label>
-              <input type="text" id="amountDisplay" readonly aria-label="Số tiền cố định phải đóng" style="background:#f3f4f6;font-weight:700;color:#007a3d;cursor:not-allowed;" value="100.000 đ (Cố định)" />
+              <input type="text" id="amountDisplay" readonly aria-label="Số tiền cố định phải đóng" style="background:#f1f5f9;font-weight:700;color:#1e3a8a;cursor:not-allowed;" value="100.000 đ (Cố định)" />
               <input type="hidden" id="amount" name="amount" value="100000" />
             </div>
 
@@ -102,7 +121,10 @@
             <!-- TẢI BILL CHUYỂN KHOẢN -->
             <div class="upload-block">
               <label>Tải bill chuyển khoản (Ảnh hoặc tệp PDF) <span class="req">*</span></label>
-              <div class="dropzone" id="dropzone">
+              <div id="billLockNotice" style="padding:10px 12px;border-radius:8px;background:#f8fafc;border:1px solid var(--border);color:var(--muted);font-size:12.5px;margin-bottom:8px;">
+                Vui lòng điền đủ thông tin và bấm <strong>"Xác nhận thông tin &amp; Hiện mã QR"</strong> để mở khóa phần tải bill.
+              </div>
+              <div class="dropzone" id="dropzone" style="opacity:0.55;pointer-events:none;">
                 <input type="file" id="billFile" accept="image/*,.pdf" aria-label="Tải lên tệp bill chuyển khoản" hidden />
                 <div class="dropzone-empty" id="dropzoneEmpty">
                   <div class="upload-icon">
@@ -180,6 +202,7 @@
             <div class="recent-list-wrap">
               <div class="recent-header">
                 <h4>Vừa xác nhận gần đây</h4>
+                <a href="/tra-cuu" style="font-size:12px;font-weight:600;color:var(--brand);text-decoration:none;">Tra cứu trạng thái →</a>
               </div>
               <ul class="recent-list" id="recentList">
                 <li class="empty-recent">Chưa có sinh viên nào xác nhận.</li>
@@ -187,16 +210,33 @@
             </div>
           </div>
 
-          <!-- PHẦN QR ĐỂ TRỐNG (Chờ người dùng gửi QR sau) -->
-          <div class="qr-card" id="qrCard">
+          <!-- PHẦN QR: CHỌN CHẾ ĐỘ 1 (NGÂN HÀNG) HAY CHẾ ĐỘ 2 (APP BÊN THỨ 3) -->
+          <div class="qr-card" id="qrCard" style="flex-direction:column;">
+            <div id="paymentMethodTabs" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;margin-bottom:14px;" hidden>
+              <button type="button" class="nav-btn active" id="tabBankQr" style="justify-content:center;background:var(--brand);color:#fff;border-color:var(--brand);">1. Ngân hàng</button>
+              <button type="button" class="nav-btn" id="tabMomoQr" style="justify-content:center;">2. App bên thứ 3</button>
+            </div>
+
             <div class="qr-placeholder" id="qrPlaceholder">
               <div class="qr-frame-icon">QR</div>
               <h4>MÃ QR CHUYỂN KHOẢN</h4>
-              <p>Khu vực đặt mã QR đang để trống.<br />Sẽ tự động hiển thị khi quản trị viên cập nhật QR.</p>
+              <p id="qrPlaceholderMsg">Vui lòng điền đầy đủ Họ tên, Mã SV, Ngân hàng/Ví và Số tài khoản để hiện mã QR chuyển khoản.</p>
             </div>
+
             <div class="qr-active" id="qrActive" hidden>
-              <h4>QUÉT MÃ QR ĐỂ ĐÓNG QUỸ</h4>
-              <img id="qrImage" alt="Mã QR đóng quỹ lớp" />
+              <div id="qrReadyNotice" style="font-size:12px;color:var(--brand);background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:7px 10px;margin-bottom:10px;font-weight:600;">
+                ✓ Đã tạo mã QR kèm nội dung riêng của bạn. Quét QR chuyển khoản xong hãy tải bill lên bên dưới.
+              </div>
+              <div id="bankQrPanel">
+                <h4>QUÉT MÃ VIETQR NGÂN HÀNG</h4>
+                <img id="qrImage" alt="Mã QR đóng quỹ lớp" />
+              </div>
+              <div id="momoQrPanel" style="border:1.5px solid #d82d8b;border-radius:10px;padding:14px;background:#fdf2f8;" hidden>
+                <h4 id="thirdPartyHeading" style="color:#ae2070;margin:0 0 8px;">THANH TOÁN QUA APP BÊN THỨ 3</h4>
+                <img id="momoQrImg" alt="Mã QR App bên thứ 3" style="max-width:200px;border-radius:8px;border:1px solid #fbcfe8;margin-bottom:10px;" hidden />
+                <div id="momoInfoText" style="font-size:13px;color:#831843;line-height:1.6;"></div>
+                <button type="button" class="copy-btn" id="copyMomoBtn" style="margin-top:8px;border-color:#d82d8b;color:#ae2070;" hidden>Copy SĐT / TK</button>
+              </div>
             </div>
           </div>
         </aside>
@@ -205,7 +245,9 @@
 
     <footer class="site-footer">
       <div class="footer-left-brand">
-        <img src="/nmd_logo.jpg" alt="NMD" class="footer-nmd-logo" />
+        <a href="/admin" title="Quản trị Admin" style="display:inline-flex;align-items:center;">
+          <img src="/nmd_logo.jpg" alt="NMD" class="footer-nmd-logo" />
+        </a>
       </div>
       <div class="footer-info">
         <span>© 2026 NMD · Hệ thống hoạt động 24/24</span>

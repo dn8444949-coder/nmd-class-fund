@@ -16,9 +16,16 @@
     .login-head h1 { font-size: 20px; margin: 10px 0 4px; color: var(--ink); }
     .login-head p { font-size: 13px; color: var(--muted); margin: 0; }
     .admin-body { padding: 24px 28px 32px; background: var(--surface-subtle); }
-    .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+    .admin-grid { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 20px; margin-bottom: 20px; align-items: start; }
     .panel-box { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 20px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
     .panel-box h3 { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); font-size: 15.5px; font-weight: 700; color: var(--ink); }
+    .form-section { border: 1px solid var(--border); background: var(--surface-subtle); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
+    .form-section-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--brand); margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; }
+    .field-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .lined-field select, .lined-field input[type="datetime-local"] { width: 100%; border: 1px solid var(--border-input); border-radius: 8px; padding: 9px 11px; font-family: inherit; font-size: 13.5px; background: #fff; color: var(--ink); }
+    .qr-decode-status { font-size: 12px; padding: 7px 10px; border-radius: 6px; margin-top: 8px; }
+    .qr-decode-status.ok { background: #f0fdf4; color: var(--success); border: 1px solid #bbf7d0; }
+    .qr-decode-status.warn { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
     .inline-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 14px; }
     .inline-form .full-span { grid-column: 1 / -1; }
     .inline-form input, .inline-form select { width: 100%; min-width: 0; border: 1px solid var(--border-input); border-radius: 8px; padding: 9px 11px; font-family: inherit; font-size: 13.5px; background: #fff; }
@@ -30,8 +37,8 @@
     .btn-sm.red { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
     .tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #f0fdf4; color: var(--success); border: 1px solid #bbf7d0; }
     .tag.off { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
-    @media (max-width: 860px) { .admin-grid { grid-template-columns: 1fr; } .admin-body { padding: 16px; } }
-    @media (max-width: 480px) { .inline-form { grid-template-columns: 1fr; } .inline-form button { width: 100%; padding: 10px; } }
+    @media (max-width: 920px) { .admin-grid { grid-template-columns: 1fr; } .admin-body { padding: 16px; } }
+    @media (max-width: 520px) { .field-grid-2, .inline-form { grid-template-columns: 1fr; } .inline-form button { width: 100%; padding: 10px; } }
   </style>
 </head>
 <body>
@@ -71,6 +78,7 @@
       </div>
       <nav class="header-nav">
         <button type="button" class="nav-btn" id="openAdminsModalBtn" hidden>Quản lý Admin</button>
+        <button type="button" class="nav-btn" id="openAutoVerifyModalBtn">Tự động duyệt (SePay/Casso)</button>
         <button type="button" class="nav-btn" id="openTelegramModalBtn">Bot Telegram</button>
         <a href="/api/admin/export.csv" id="exportCsvBtn" class="export-btn" download>⬇ Xuất Excel (.CSV)</a>
         <button type="button" class="nav-btn outline" id="logoutBtn">Đăng xuất</button>
@@ -81,97 +89,162 @@
     <main class="admin-body">
       <div id="adminGlobalAlert" class="form-alert error" hidden></div>
       <div class="admin-grid">
-        <!-- CỘT TRÁI: FULL CÀI ĐẶT RỒI XÁC NHẬN TẠO LINK -->
+        <!-- CỘT TRÁI: FULL CÀI ĐẶT KHOA HỌC & TẠO LINK -->
         <section class="panel-box">
-          <h3>Cài đặt đầy đủ &amp; Tạo Link mới</h3>
+          <h3>Thiết lập Đợt thu &amp; Tạo Link mới</h3>
           <form id="createListForm">
-            <div class="lined-field">
-              <label for="newListName">Tên danh sách / Đợt đóng quỹ <span class="req">*</span></label>
-              <input type="text" id="newListName" placeholder="VD: Đóng quỹ lớp HK2" required />
-            </div>
-
-            <div class="lined-field">
-              <label for="newListDesc">Miêu tả / Tên hiển thị</label>
-              <input type="text" id="newListDesc" value="Được tạo bởi Nguyễn Mạnh Dũng - Sinh viên ĐHCNKTHY (HYUTE)" />
-            </div>
-
-            <div class="lined-field" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-              <div>
-                <label for="newListAmount">Số tiền cố định</label>
-                <select id="newListAmount" aria-label="Chọn số tiền mặc định" style="width:100%;border:1px solid var(--border-input);border-radius:8px;padding:10px 12px;font-family:inherit;font-size:14px;background:#fff;">
-                  <option value="50000">50.000 đ</option>
-                  <option value="100000" selected>100.000 đ</option>
-                  <option value="150000">150.000 đ</option>
-                  <option value="200000">200.000 đ</option>
-                  <option value="250000">250.000 đ</option>
-                  <option value="300000">300.000 đ</option>
-                  <option value="350000">350.000 đ</option>
-                  <option value="400000">400.000 đ</option>
-                  <option value="450000">450.000 đ</option>
-                  <option value="500000">500.000 đ</option>
-                  <option value="550000">550.000 đ</option>
-                  <option value="600000">600.000 đ</option>
-                  <option value="650000">650.000 đ</option>
-                  <option value="700000">700.000 đ</option>
-                  <option value="750000">750.000 đ</option>
-                  <option value="800000">800.000 đ</option>
-                  <option value="850000">850.000 đ</option>
-                  <option value="900000">900.000 đ</option>
-                  <option value="950000">950.000 đ</option>
-                  <option value="1000000">1.000.000 đ</option>
-                </select>
+            <!-- NHÓM A: THÔNG TIN CƠ BẢN -->
+            <div class="form-section">
+              <div class="form-section-title">A. Thông tin cơ bản &amp; Hiển thị</div>
+              <div class="lined-field">
+                <label for="newListName">Tên đợt đóng tiền <span class="req">*</span></label>
+                <input type="text" id="newListName" placeholder="VD: Đóng quỹ lớp HK2 - CTK24" required />
               </div>
-              <div>
-                <label for="newListSlug">Mã link (/pay/...)</label>
-                <input type="text" id="newListSlug" placeholder="VD: quy-hk2 (trống = tự tạo)" />
+              <div class="lined-field">
+                <label for="newListDesc">Miêu tả / Dòng phụ dưới tiêu đề</label>
+                <input type="text" id="newListDesc" value="Được tạo bởi Nguyễn Mạnh Dũng - Sinh viên ĐHCNKTHY (HYUTE)" />
               </div>
-            </div>
-
-            <div class="lined-field" style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:10px;">
-              <div>
-                <label for="newListMsvPrefix">Đầu mã SV bắt buộc (tùy chọn)</label>
-                <input type="text" id="newListMsvPrefix" placeholder="VD: 10426 (trống = tự do)" />
-              </div>
-              <div>
-                <label for="newListMsvDigits">Số chữ số sau</label>
-                <input type="number" id="newListMsvDigits" min="1" max="10" value="3" />
-              </div>
-            </div>
-
-            <div class="lined-field" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-              <div>
-                <label for="newListLogoFile">Logo trường (tùy chọn)</label>
+              <div class="lined-field" style="margin-bottom:0;">
+                <label for="newListLogoFile">Logo hiển thị đầu trang (tùy chọn, mặc định Logo NMD)</label>
                 <input type="file" id="newListLogoFile" accept="image/png,image/jpeg,image/webp" style="font-size:12.5px;" />
               </div>
-              <div>
-                <label for="newListQrFile">Ảnh mã QR (tùy chọn)</label>
-                <input type="file" id="newListQrFile" accept="image/png,image/jpeg,image/webp" style="font-size:12.5px;" />
+            </div>
+
+            <!-- NHÓM B: SỐ TIỀN & MÃ SINH VIÊN -->
+            <div class="form-section">
+              <div class="form-section-title">B. Số tiền cố định &amp; Ràng buộc Mã SV</div>
+              <div class="field-grid-2">
+                <div class="lined-field">
+                  <label for="newListAmount">Số tiền cố định</label>
+                  <select id="newListAmount" aria-label="Chọn số tiền mặc định">
+                    <option value="50000">50.000 đ</option>
+                    <option value="100000" selected>100.000 đ</option>
+                    <option value="150000">150.000 đ</option>
+                    <option value="200000">200.000 đ</option>
+                    <option value="250000">250.000 đ</option>
+                    <option value="300000">300.000 đ</option>
+                    <option value="350000">350.000 đ</option>
+                    <option value="400000">400.000 đ</option>
+                    <option value="450000">450.000 đ</option>
+                    <option value="500000">500.000 đ</option>
+                    <option value="550000">550.000 đ</option>
+                    <option value="600000">600.000 đ</option>
+                    <option value="650000">650.000 đ</option>
+                    <option value="700000">700.000 đ</option>
+                    <option value="750000">750.000 đ</option>
+                    <option value="800000">800.000 đ</option>
+                    <option value="850000">850.000 đ</option>
+                    <option value="900000">900.000 đ</option>
+                    <option value="950000">950.000 đ</option>
+                    <option value="1000000">1.000.000 đ</option>
+                  </select>
+                </div>
+                <div class="lined-field">
+                  <label for="newListSlug">Mã link (/pay/...)</label>
+                  <input type="text" id="newListSlug" placeholder="VD: quy-hk2 (trống = tự tạo)" />
+                </div>
+              </div>
+              <div class="field-grid-2">
+                <div class="lined-field" style="margin-bottom:0;">
+                  <label for="newListMsvPrefix">Đầu mã SV bắt buộc (tùy chọn)</label>
+                  <input type="text" id="newListMsvPrefix" placeholder="VD: 10426 (trống = tự do)" />
+                </div>
+                <div class="lined-field" style="margin-bottom:0;">
+                  <label for="newListMsvDigits">Số chữ số sau</label>
+                  <input type="number" id="newListMsvDigits" min="1" max="10" value="3" />
+                </div>
               </div>
             </div>
 
-            <div class="lined-field">
-              <label for="newListWebhook">Google Sheets Apps Script URL (tùy chọn)</label>
-              <input type="url" id="newListWebhook" placeholder="https://script.google.com/macros/s/.../exec" />
+            <!-- NHÓM C: BỘ CHUYỂN NH / BT3 ĐÚNG BỐ CỤC [ NH / BT3 ] -->
+            <div class="form-section">
+              <div class="form-section-title">C. Phương thức nhận tiền</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--brand);border-radius:8px;overflow:hidden;margin-bottom:12px;">
+                <button type="button" id="modeSwitchNh" style="border:none;padding:9px 10px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;background:var(--brand);color:#fff;">NH · Ngân hàng (VietQR)</button>
+                <button type="button" id="modeSwitchBt3" style="border:none;border-left:1.5px solid var(--brand);padding:9px 10px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;background:#fff;color:var(--ink);">BT3 · App bên thứ 3</button>
+              </div>
+
+              <!-- BÊN NH: NGÂN HÀNG (VIETQR ĐỘNG) -->
+              <div id="createPanelNh">
+                <div class="lined-field">
+                  <label for="newListQrFile">Tải ảnh QR ngân hàng (tự đọc STK tạo VietQR Động)</label>
+                  <input type="file" id="newListQrFile" accept="image/png,image/jpeg,image/webp" style="font-size:12.5px;" />
+                  <div id="newQrDecodeStatus" class="qr-decode-status" hidden></div>
+                </div>
+                <div class="field-grid-2">
+                  <div class="lined-field">
+                    <label for="newListBankBin">Ngân hàng nhận</label>
+                    <select id="newListBankBin"></select>
+                  </div>
+                  <div class="lined-field">
+                    <label for="newListBankAccount">Số tài khoản nhận</label>
+                    <input type="text" id="newListBankAccount" placeholder="Tự điền hoặc nhập tay" />
+                  </div>
+                </div>
+                <div class="lined-field">
+                  <label for="newListAccountOwner">Tên chủ tài khoản (không dấu, tùy chọn)</label>
+                  <input type="text" id="newListAccountOwner" placeholder="VD: NGUYEN MANH DUNG" />
+                </div>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--brand);cursor:pointer;">
+                  <input type="checkbox" id="newListDynamicQr" style="width:auto;" /> Tự động sinh VietQR Động (cố định đúng số tiền)
+                </label>
+              </div>
+
+              <!-- BÊN BT3: APP BÊN THỨ 3 -->
+              <div id="createPanelBt3" hidden>
+                <div class="lined-field">
+                  <label for="newListThirdPartyApp">Chọn App bên thứ 3</label>
+                  <select id="newListThirdPartyApp">
+                    <option value="Ví MoMo">Ví MoMo</option>
+                    <option value="ZaloPay">ZaloPay</option>
+                    <option value="Viettel Money">Viettel Money</option>
+                    <option value="ShopeePay">ShopeePay</option>
+                    <option value="VNPay">VNPay</option>
+                    <option value="App bên thứ 3">Khác (App bên thứ 3)</option>
+                  </select>
+                </div>
+                <div class="field-grid-2">
+                  <div class="lined-field">
+                    <label for="newListMomoPhone">SĐT / Tài khoản ví nhận</label>
+                    <input type="text" id="newListMomoPhone" placeholder="VD: 0325744258" />
+                  </div>
+                  <div class="lined-field">
+                    <label for="newListMomoOwner">Tên chủ ví</label>
+                    <input type="text" id="newListMomoOwner" placeholder="VD: NGUYEN MANH DUNG" />
+                  </div>
+                </div>
+                <div class="lined-field" style="margin-bottom:0;">
+                  <label for="newListMomoQrFile">Ảnh QR của App bên thứ 3 (tùy chọn)</label>
+                  <input type="file" id="newListMomoQrFile" accept="image/png,image/jpeg,image/webp" style="font-size:12.5px;" />
+                </div>
+              </div>
             </div>
 
-            <div class="lined-field" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-              <div>
-                <label for="newListMaxSubs">Giới hạn lượt nộp</label>
-                <input type="number" id="newListMaxSubs" min="1" placeholder="Trống = không giới hạn" />
+            <!-- NHÓM D: GIỚI HẠN & KẾT NỐI NGOÀI -->
+            <div class="form-section">
+              <div class="form-section-title">D. Giới hạn, Thời hạn &amp; Đồng bộ</div>
+              <div class="field-grid-2">
+                <div class="lined-field">
+                  <label for="newListMaxSubs">Giới hạn lượt nộp</label>
+                  <input type="number" id="newListMaxSubs" min="1" placeholder="Trống = ∞" />
+                </div>
+                <div class="lined-field">
+                  <label for="newListExpires">Thời hạn tự đóng link</label>
+                  <input type="datetime-local" id="newListExpires" />
+                </div>
               </div>
-              <div>
-                <label for="newListExpires">Thời hạn tự đóng link</label>
-                <input type="datetime-local" id="newListExpires" />
+              <div class="lined-field">
+                <label for="newListWebhook">Google Sheets Apps Script URL (tùy chọn)</label>
+                <input type="url" id="newListWebhook" placeholder="https://script.google.com/macros/s/.../exec" />
               </div>
-            </div>
-
-            <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink-secondary);margin-bottom:16px;">
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-                <input type="checkbox" id="newListActive" checked style="width:auto;" /> Mở hoạt động ngay
-              </label>
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-                <input type="checkbox" id="newListPrimary" style="width:auto;" /> Đặt làm link trang chủ (/)
-              </label>
+              <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink-secondary);">
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                  <input type="checkbox" id="newListActive" checked style="width:auto;" /> Mở hoạt động ngay
+                </label>
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                  <input type="checkbox" id="newListPrimary" style="width:auto;" /> Đặt làm link trang chủ (/)
+                </label>
+              </div>
             </div>
 
             <div id="createListAlert" class="form-alert error" hidden></div>
@@ -210,6 +283,7 @@
                 <th>Danh sách</th>
                 <th>Họ và tên</th>
                 <th>Mã SV</th>
+                <th>SĐT</th>
                 <th>Ngân hàng / Ví</th>
                 <th>Số TK</th>
                 <th>Số tiền</th>
@@ -305,14 +379,65 @@
           <input type="text" id="editListWebhook" placeholder="https://script.google.com/macros/s/.../exec" />
         </div>
         <div class="lined-field">
-          <label for="editListQrFile">Tải ảnh Mã QR chuyển khoản (PNG/JPG)</label>
+          <label for="editListQrFile">Tải ảnh Mã QR chuyển khoản (hỗ trợ tự đọc VietQR Động)</label>
           <div id="editListQrPreviewWrap" style="margin-bottom:8px;padding:10px;border:1px dashed var(--border-input);border-radius:8px;background:var(--surface-subtle);text-align:center;">
             <img id="editListQrPreview" alt="QR hiện tại" style="max-width:150px;max-height:150px;border-radius:6px;display:block;margin:0 auto;" hidden />
             <span id="editListQrEmpty" style="font-size:12px;color:var(--muted);">Chưa có ảnh QR cho danh sách này.</span>
           </div>
           <input type="file" id="editListQrFile" accept="image/png,image/jpeg,image/webp" />
+          <div id="editQrDecodeStatus" class="qr-decode-status" hidden></div>
           <div style="margin-top:8px;">
             <button type="button" class="btn-sm red" id="clearQrBtn">Xóa ảnh QR hiện tại</button>
+          </div>
+        </div>
+        <div class="field-grid-2">
+          <div class="lined-field">
+            <label for="editListBankBin">Ngân hàng nhận (VietQR Động)</label>
+            <select id="editListBankBin"></select>
+          </div>
+          <div class="lined-field">
+            <label for="editListBankAccount">Số tài khoản nhận</label>
+            <input type="text" id="editListBankAccount" placeholder="STK nhận tiền" />
+          </div>
+        </div>
+        <div class="lined-field">
+          <label for="editListAccountOwner">Tên chủ tài khoản (tùy chọn)</label>
+          <input type="text" id="editListAccountOwner" placeholder="VD: NGUYEN MANH DUNG" />
+        </div>
+        <div style="margin-bottom:14px;">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--brand);cursor:pointer;">
+            <input type="checkbox" id="editListDynamicQr" style="width:auto;" /> Bật VietQR Động (cố định đúng số tiền, tiền về STK trên)
+          </label>
+        </div>
+        <div class="form-section" style="border-color:#fbcfe8;background:#fdf2f8;">
+          <div class="form-section-title" style="color:#ae2070;">Chế độ 2: App bên thứ 3</div>
+          <div class="lined-field">
+            <label for="editListThirdPartyApp">Chọn App bên thứ 3</label>
+            <select id="editListThirdPartyApp">
+              <option value="Ví MoMo">Ví MoMo</option>
+              <option value="ZaloPay">ZaloPay</option>
+              <option value="Viettel Money">Viettel Money</option>
+              <option value="ShopeePay">ShopeePay</option>
+              <option value="VNPay">VNPay</option>
+              <option value="App bên thứ 3">Khác (App bên thứ 3)</option>
+            </select>
+          </div>
+          <div class="field-grid-2">
+            <div class="lined-field">
+              <label for="editListMomoPhone">SĐT / TK ví nhận</label>
+              <input type="text" id="editListMomoPhone" placeholder="VD: 0325744258" />
+            </div>
+            <div class="lined-field">
+              <label for="editListMomoOwner">Tên chủ ví</label>
+              <input type="text" id="editListMomoOwner" placeholder="VD: NGUYEN MANH DUNG" />
+            </div>
+          </div>
+          <div class="lined-field" style="margin-bottom:0;">
+            <label for="editListMomoQrFile">Ảnh QR App bên thứ 3</label>
+            <input type="file" id="editListMomoQrFile" accept="image/png,image/jpeg,image/webp" />
+            <div style="margin-top:6px;">
+              <button type="button" class="btn-sm red" id="clearMomoQrBtn">Xóa QR App bên thứ 3</button>
+            </div>
           </div>
         </div>
         <div id="editListMsg" class="config-msg" hidden></div>
@@ -384,11 +509,45 @@
           <label for="tgChatId">Chat ID nhận thông báo (lấy từ @userinfobot)</label>
           <input type="text" id="tgChatId" placeholder="VD: 987654321" />
         </div>
+        <div style="margin-bottom:12px;">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;">
+            <input type="checkbox" id="tgAutoSummary" style="width:auto;" /> Tự động gửi báo cáo tổng kết hàng ngày lúc 20:00 vào Telegram
+          </label>
+        </div>
         <div id="tgModalMsg" class="config-msg" hidden></div>
       </div>
+      <div class="modal-foot" style="justify-content:space-between;">
+        <button type="button" class="btn-secondary" id="sendSummaryNowBtn">Gửi báo cáo tổng kết ngay</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn-secondary" id="cancelTelegramModalBtn">Đóng</button>
+          <button type="button" class="btn-primary" id="saveTelegramBtn">Lưu &amp; Gửi thử</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CẤU HÌNH TỰ ĐỘNG DUYỆT TIỀN (SEPAY / CASSO WEBHOOK) -->
+  <div class="modal-backdrop" id="autoVerifyModal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Tự động xác nhận tiền về (SePay / Casso)</h3>
+        <button type="button" class="close-modal" id="closeAutoVerifyBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-top:0;color:var(--ink-secondary);">Dán URL Webhook dưới đây vào <strong>SePay</strong> hoặc <strong>Casso</strong>. Khi tiền về đúng số tiền &amp; chứa <strong>Mã SV</strong> trong nội dung chuyển khoản, hệ thống tự động duyệt sang <strong>Đã xác nhận</strong>.</p>
+        <div class="lined-field">
+          <label>URL Webhook nhận biến động số dư</label>
+          <input type="text" id="bankWebhookUrlDisplay" readonly style="background:var(--surface-subtle);font-size:12.5px;" />
+        </div>
+        <div class="lined-field">
+          <label for="bankWebhookSecret">Mã bảo mật Secret / API Key (tùy chọn)</label>
+          <input type="text" id="bankWebhookSecret" placeholder="VD: nmd_secret_2026" />
+        </div>
+        <div id="autoVerifyMsg" class="config-msg" hidden></div>
+      </div>
       <div class="modal-foot">
-        <button type="button" class="btn-secondary" id="cancelTelegramModalBtn">Đóng</button>
-        <button type="button" class="btn-primary" id="saveTelegramBtn">Lưu &amp; Gửi thử Telegram</button>
+        <button type="button" class="btn-secondary" id="closeAutoVerifyBtn2">Đóng</button>
+        <button type="button" class="btn-primary" id="saveAutoVerifyBtn">Lưu cấu hình Webhook</button>
       </div>
     </div>
   </div>
@@ -404,6 +563,7 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="/admin.js"></script>
 </body>
 </html>

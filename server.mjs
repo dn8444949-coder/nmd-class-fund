@@ -173,6 +173,14 @@ function initStore() {
         studentIdSuffixDigits: 3,
         googleSheetWebhookUrl: process.env.GOOGLE_SHEET_WEBHOOK_URL || "",
         qrImageUrl: "",
+        bankBin: "",
+        bankAccount: "",
+        accountOwner: "",
+        enableDynamicQr: false,
+        momoPhone: "",
+        momoOwner: "",
+        momoQrUrl: "",
+        thirdPartyApp: "Ví MoMo",
         createdAt: now
       }
     ],
@@ -187,7 +195,11 @@ function initStore() {
         createdAt: now
       }
     ],
-    submissions: []
+    submissions: [],
+    rosters: {},
+    expenses: [],
+    bankWebhookSecret: process.env.BANK_WEBHOOK_SECRET || "",
+    telegram: { botToken: "", chatId: "", autoDailySummary: false, lastSummaryDate: "" }
   };
   fs.writeFileSync(STORE_JSON, JSON.stringify(initialStore, null, 2), "utf8");
 }
@@ -201,10 +213,14 @@ function readStore() {
     return {
       lists: Array.isArray(raw.lists) ? raw.lists : [],
       links: Array.isArray(raw.links) ? raw.links : [],
-      submissions: Array.isArray(raw.submissions) ? raw.submissions : []
+      submissions: Array.isArray(raw.submissions) ? raw.submissions : [],
+      rosters: raw.rosters && typeof raw.rosters === "object" ? raw.rosters : {},
+      expenses: Array.isArray(raw.expenses) ? raw.expenses : [],
+      bankWebhookSecret: raw.bankWebhookSecret || process.env.BANK_WEBHOOK_SECRET || "",
+      telegram: raw.telegram && typeof raw.telegram === "object" ? raw.telegram : { botToken: "", chatId: "", autoDailySummary: false, lastSummaryDate: "" }
     };
   } catch {
-    return { lists: [], links: [], submissions: [] };
+    return { lists: [], links: [], submissions: [], rosters: {}, expenses: [], bankWebhookSecret: "", telegram: {} };
   }
 }
 
@@ -370,6 +386,7 @@ async function sendTelegramNotification(botToken, chatId, list, entry, origin) {
       `• Danh sách: ${list.name}`,
       `• Họ và tên: ${entry.fullName}`,
       `• Mã SV: ${entry.studentId}`,
+      `• SĐT: ${entry.phone || "—"}`,
       `• Ngân hàng/Ví: ${entry.bankName}`,
       `• Số TK: ${entry.accountNumber}`,
       `• Số tiền: ${new Intl.NumberFormat("vi-VN").format(entry.amount || 0)} đ`,
@@ -430,6 +447,58 @@ function findPublicQrFallback() {
   return "";
 }
 
+async function buildAndSendTelegramSummary(store, listId = "") {
+  const tgToken = store.telegram?.botToken || process.env.TELEGRAM_BOT_TOKEN || "";
+  const tgChatId = store.telegram?.chatId || process.env.TELEGRAM_CHAT_ID || "";
+  if (!tgToken || !tgChatId) return { sent: false, reason: "not_configured" };
+
+  const targetLists = listId ? store.lists.filter((l) => l.id === listId) : store.lists;
+  const subs = listId ? store.submissions.filter((s) => s.listId === listId) : store.submissions;
+  const exps = listId ? store.expenses.filter((e) => e.listId === listId) : store.expenses;
+
+  const totalIncome = subs.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+  const totalExpense = exps.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  const confirmedCount = subs.filter((s) => s.status === "Đã xác nhận").length;
+  const pendingCount = subs.length - confirmedCount;
+
+  const lines = [
+    `📊 BÁO CÁO TỔNG KẾT QUỸ NMD PAY`,
+    `• Đợt thu: ${targetLists.map((l) => l.name).join(", ") || "Tất cả"}`,
+    `• Tổng lượt nộp: ${subs.length} SV (${confirmedCount} đã xác nhận · ${pendingCount} đang chờ)`,
+    `• Tổng thu: ${new Intl.NumberFormat("vi-VN").format(totalIncome)} đ`,
+    `• Tổng chi: ${new Intl.NumberFormat("vi-VN").format(totalExpense)} đ`,
+    `• Số dư còn lại: ${new Intl.NumberFormat("vi-VN").format(totalIncome - totalExpense)} đ`
+  ];
+
+  for (const l of targetLists) {
+    const roster = Array.isArray(store.rosters?.[l.id]) ? store.rosters[l.id] : [];
+    if (roster.length > 0) {
+      const paidIds = new Set(
+        store.submissions
+          .filter((s) => s.listId === l.id)
+          .map((s) => String(s.studentId || "").trim().toLowerCase())
+      );
+      const unpaid = roster.filter((r) => !paidIds.has(String(r.studentId || "").trim().toLowerCase()));
+      lines.push(`• [${l.name}] Tiến độ lớp: ${roster.length - unpaid.length}/${roster.length} SV (Còn thiếu ${unpaid.length} bạn)`);
+      if (unpaid.length > 0) {
+        const preview = unpaid.slice(0, 12).map((u) => `${u.studentId} (${u.fullName})`).join(", ");
+        lines.push(`  → Chưa đóng: ${preview}${unpaid.length > 12 ? ` ... (+${unpaid.length - 12} bạn)` : ""}`);
+      }
+    }
+  }
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: tgChatId, text: lines.join("\n") })
+    });
+    return { sent: res.ok, status: res.status };
+  } catch (err) {
+    return { sent: false, reason: err.message };
+  }
+}
+
 let lastSupabasePingAt = 0;
 
 const server = http.createServer(async (req, res) => {
@@ -451,6 +520,16 @@ const server = http.createServer(async (req, res) => {
         }
       } else {
         supabaseAlive = true;
+      }
+    }
+    const store = readStore();
+    if (store.telegram?.autoDailySummary) {
+      const vnDate = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+      const vnHour = Number(new Date().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", hour12: false }));
+      if (vnHour >= 20 && store.telegram.lastSummaryDate !== vnDate) {
+        store.telegram.lastSummaryDate = vnDate;
+        writeStore(store);
+        buildAndSendTelegramSummary(store).catch(() => {});
       }
     }
     return sendJson(res, 200, { status: "ok", uptime: process.uptime(), supabaseAlive });
@@ -508,7 +587,15 @@ const server = http.createServer(async (req, res) => {
         defaultAmount: list.defaultAmount || 100000,
         studentIdPrefix: list.studentIdPrefix || "",
         studentIdSuffixDigits: Number(list.studentIdSuffixDigits) || 3,
-        qrImageUrl: list.qrImageUrl || findPublicQrFallback()
+        qrImageUrl: list.qrImageUrl || findPublicQrFallback(),
+        bankBin: list.bankBin || "",
+        bankAccount: list.bankAccount || "",
+        accountOwner: list.accountOwner || "",
+        enableDynamicQr: Boolean(list.enableDynamicQr && list.bankBin && list.bankAccount),
+        momoPhone: list.momoPhone || "",
+        momoOwner: list.momoOwner || "",
+        momoQrUrl: list.momoQrUrl || "",
+        thirdPartyApp: list.thirdPartyApp || "Ví MoMo"
       },
       stats: {
         count: listSubs.length,
@@ -554,16 +641,23 @@ const server = http.createServer(async (req, res) => {
 
       const fullName = String(data.fullName || "").trim();
       const studentId = String(data.studentId || "").trim();
+      const phone = String(data.phone || "").trim();
       const bankName = String(data.bankName || "").trim();
       const accountNumber = String(data.accountNumber || "").trim();
       const amount = Number(data.amount || 0);
       const note = String(data.note || "").trim();
       const confirmed = Boolean(data.confirmed);
 
-      if (!fullName || !studentId || !bankName || !accountNumber) {
+      if (!fullName || !studentId || !phone || !bankName || !accountNumber) {
         return sendJson(res, 400, {
           ok: false,
-          error: "Vui lòng điền đầy đủ Họ tên, Mã sinh viên, Ngân hàng/Ví và Số tài khoản."
+          error: "Vui lòng điền đầy đủ Họ tên, Mã sinh viên, Số điện thoại, Ngân hàng/Ví và Số tài khoản."
+        });
+      }
+      if (!/^\+?\d{9,12}$/.test(phone.replace(/\s+/g, ""))) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: "Số điện thoại không hợp lệ (cần 9–12 chữ số)."
         });
       }
 
@@ -640,6 +734,7 @@ const server = http.createServer(async (req, res) => {
         timestamp: new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
         fullName,
         studentId,
+        phone,
         bankName,
         accountNumber,
         amount,
@@ -679,6 +774,7 @@ const server = http.createServer(async (req, res) => {
         listName: list ? list.name : "Đóng Quỹ Lớp HYUTE",
         fullName: entry.fullName,
         studentId: entry.studentId,
+        phone: entry.phone || "",
         bankName: entry.bankName,
         accountNumber: entry.accountNumber,
         amount: entry.amount,
@@ -688,6 +784,104 @@ const server = http.createServer(async (req, res) => {
         billPath: entry.billPath
       }
     });
+  }
+
+  // ==================== PUBLIC LOOKUP & TRANSPARENCY ====================
+  if (req.method === "GET" && pathname === "/api/public/lookup") {
+    const q = String(reqUrl.searchParams.get("q") || "").trim().toLowerCase();
+    if (q.length < 3) {
+      return sendJson(res, 400, { ok: false, error: "Vui lòng nhập ít nhất 3 ký tự (Mã SV hoặc SĐT) để tra cứu." });
+    }
+    const store = readStore();
+    const listMap = Object.fromEntries(store.lists.map((l) => [l.id, l.name]));
+    const matches = store.submissions
+      .filter((s) => {
+        const msv = String(s.studentId || "").toLowerCase();
+        const phone = String(s.phone || "").toLowerCase();
+        return msv.includes(q) || (phone && phone.includes(q));
+      })
+      .map((s) => ({
+        id: s.id,
+        listName: listMap[s.listId] || "Quỹ lớp",
+        timestamp: s.timestamp,
+        fullName: s.fullName,
+        studentId: s.studentId,
+        amount: s.amount,
+        status: s.status || "Đang xác nhận",
+        receiptUrl: `/receipt/${encodeURIComponent(s.id)}`
+      }));
+    return sendJson(res, 200, { ok: true, results: matches });
+  }
+
+  if (req.method === "GET" && pathname === "/api/public/transparency") {
+    const listId = reqUrl.searchParams.get("listId") || "";
+    const store = readStore();
+    const subs = listId ? store.submissions.filter((s) => s.listId === listId) : store.submissions;
+    const exps = listId ? store.expenses.filter((e) => e.listId === listId) : store.expenses;
+    const totalIncome = subs.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+    const totalExpense = exps.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+    return sendJson(res, 200, {
+      ok: true,
+      lists: store.lists.map((l) => ({ id: l.id, name: l.name })),
+      totalIncome,
+      totalExpense,
+      balance: totalIncome - totalExpense,
+      submissionCount: subs.length,
+      confirmedCount: subs.filter((s) => s.status === "Đã xác nhận").length,
+      expenses: exps
+    });
+  }
+
+  // ==================== BANK AUTO-VERIFY WEBHOOK (SEPAY / CASSO) ====================
+  if (req.method === "POST" && pathname === "/api/webhook/bank-tx") {
+    const store = readStore();
+    const secret = store.bankWebhookSecret || process.env.BANK_WEBHOOK_SECRET || "";
+    if (secret) {
+      const authHeader = String(req.headers.authorization || "");
+      const querySecret = String(reqUrl.searchParams.get("secret") || "");
+      const apiKeyHeader = String(req.headers["x-api-key"] || "");
+      const tokenVal = authHeader.replace(/^(Bearer|Apikey)\s+/i, "").trim();
+      if (tokenVal !== secret && querySecret !== secret && apiKeyHeader !== secret) {
+        return sendJson(res, 401, { ok: false, error: "Invalid webhook secret" });
+      }
+    }
+
+    const body = JSON.parse((await readBody(req, 256 * 1024)) || "{}");
+    const txList = Array.isArray(body.data) ? body.data : [body];
+    let verifiedCount = 0;
+
+    for (const tx of txList) {
+      const txAmount = Number(tx.transferAmount ?? tx.amount ?? 0);
+      const txContent = String(tx.content ?? tx.description ?? "").toLowerCase();
+      if (!txAmount || !txContent) continue;
+
+      for (const sub of store.submissions) {
+        if (sub.status === "Đã xác nhận") continue;
+        const msv = String(sub.studentId || "").trim().toLowerCase();
+        if (msv && Number(sub.amount) === txAmount && txContent.includes(msv)) {
+          sub.status = "Đã xác nhận";
+          sub.verifiedAt = new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+          sub.verifiedBy = "Auto-Webhook";
+          verifiedCount++;
+
+          const tgToken = store.telegram?.botToken || process.env.TELEGRAM_BOT_TOKEN || "";
+          const tgChatId = store.telegram?.chatId || process.env.TELEGRAM_CHAT_ID || "";
+          if (tgToken && tgChatId) {
+            fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                chat_id: tgChatId,
+                text: `✅ TỰ ĐỘNG XÁC NHẬN TIỀN VỀ\n• Họ tên: ${sub.fullName} (${sub.studentId})\n• Số tiền: ${new Intl.NumberFormat("vi-VN").format(sub.amount)} đ\n• Nội dung NH: ${tx.content || tx.description}`
+              })
+            }).catch(() => {});
+          }
+        }
+      }
+    }
+
+    if (verifiedCount > 0) writeStore(store);
+    return sendJson(res, 200, { ok: true, verifiedCount });
   }
 
   // ==================== ADMIN AUTH ROUTES (NO REGISTRATION) ====================
@@ -808,7 +1002,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         botToken: store.telegram?.botToken || process.env.TELEGRAM_BOT_TOKEN || "",
-        chatId: store.telegram?.chatId || process.env.TELEGRAM_CHAT_ID || ""
+        chatId: store.telegram?.chatId || process.env.TELEGRAM_CHAT_ID || "",
+        autoDailySummary: Boolean(store.telegram?.autoDailySummary)
       });
     }
 
@@ -817,7 +1012,12 @@ const server = http.createServer(async (req, res) => {
       const botToken = String(body.botToken || "").trim();
       const chatId = String(body.chatId || "").trim();
       const store = readStore();
-      store.telegram = { botToken, chatId };
+      store.telegram = {
+        ...(store.telegram || {}),
+        botToken,
+        chatId,
+        autoDailySummary: Boolean(body.autoDailySummary)
+      };
       writeStore(store);
 
       if (body.test && botToken && chatId) {
@@ -834,6 +1034,122 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 400, { ok: false, error: "Gửi thử Telegram thất bại: " + errText });
         }
       }
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (req.method === "POST" && pathname === "/api/admin/telegram-summary") {
+      const body = JSON.parse((await readBody(req, 16 * 1024)) || "{}");
+      const store = readStore();
+      const result = await buildAndSendTelegramSummary(store, String(body.listId || ""));
+      if (!result.sent) {
+        return sendJson(res, 400, { ok: false, error: "Chưa cấu hình Bot Telegram hoặc gửi thất bại." });
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // Bank Auto-Verify Webhook Secret Config
+    if (req.method === "GET" && pathname === "/api/admin/bank-webhook") {
+      const store = readStore();
+      return sendJson(res, 200, { ok: true, secret: store.bankWebhookSecret || "" });
+    }
+    if (req.method === "POST" && pathname === "/api/admin/bank-webhook") {
+      const body = JSON.parse((await readBody(req, 16 * 1024)) || "{}");
+      const store = readStore();
+      store.bankWebhookSecret = String(body.secret || "").trim();
+      writeStore(store);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // Roster (Danh sách lớp mẫu -> Lọc ai chưa đóng)
+    if (req.method === "GET" && pathname === "/api/admin/roster") {
+      const listId = reqUrl.searchParams.get("listId") || "";
+      const store = readStore();
+      const roster = Array.isArray(store.rosters?.[listId]) ? store.rosters[listId] : [];
+      const paidIds = new Set(
+        store.submissions
+          .filter((s) => s.listId === listId)
+          .map((s) => String(s.studentId || "").trim().toLowerCase())
+      );
+      const paid = roster.filter((r) => paidIds.has(String(r.studentId || "").trim().toLowerCase()));
+      const unpaid = roster.filter((r) => !paidIds.has(String(r.studentId || "").trim().toLowerCase()));
+      return sendJson(res, 200, { ok: true, total: roster.length, paid, unpaid });
+    }
+
+    if (req.method === "POST" && pathname === "/api/admin/roster") {
+      const body = JSON.parse((await readBody(req, 512 * 1024)) || "{}");
+      const listId = String(body.listId || "").trim();
+      const rawText = String(body.rawText || "");
+      const store = readStore();
+      if (!store.lists.some((l) => l.id === listId)) {
+        return sendJson(res, 404, { ok: false, error: "Không tìm thấy danh sách." });
+      }
+      const parsed = [];
+      for (const line of rawText.split(/\r?\n/)) {
+        const clean = line.trim();
+        if (!clean) continue;
+        const parts = clean.split(/[,;\t|]+/).map((p) => p.trim()).filter(Boolean);
+        if (parts.length >= 2) {
+          parsed.push({ studentId: parts[0], fullName: parts.slice(1).join(" ") });
+        } else {
+          const sp = clean.split(/\s+/);
+          parsed.push({ studentId: sp[0], fullName: sp.slice(1).join(" ") || sp[0] });
+        }
+      }
+      store.rosters = store.rosters || {};
+      store.rosters[listId] = parsed;
+      writeStore(store);
+      return sendJson(res, 200, { ok: true, count: parsed.length });
+    }
+
+    if (req.method === "DELETE" && pathname.startsWith("/api/admin/roster/")) {
+      const listId = pathname.replace("/api/admin/roster/", "");
+      const store = readStore();
+      if (store.rosters) delete store.rosters[listId];
+      writeStore(store);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // Expenses (Sổ Chi tiêu minh bạch)
+    if (req.method === "POST" && pathname === "/api/admin/expenses") {
+      const body = JSON.parse((await readBody(req)) || "{}");
+      const listId = String(body.listId || "").trim();
+      const title = String(body.title || "").trim();
+      const amount = Number(body.amount || 0);
+      if (!listId || !title || !Number.isFinite(amount) || amount <= 0) {
+        return sendJson(res, 400, { ok: false, error: "Vui lòng nhập đầy đủ Đợt quỹ, Nội dung chi và Số tiền > 0." });
+      }
+      let billPath = "";
+      if (body.billBase64) {
+        const match = String(body.billBase64).match(/^data:(image\/(?:png|jpeg|jpg|webp)|application\/pdf);base64,(.+)$/);
+        if (match) {
+          const ext = match[1].includes("pdf") ? "pdf" : match[1].split("/")[1].replace("jpeg", "jpg");
+          const fname = `exp_${Date.now()}.${ext}`;
+          billPath = await saveUploadedFile(fname, Buffer.from(match[2], "base64"), match[1]);
+        }
+      }
+      const store = readStore();
+      const expense = {
+        id: `CHI-${Date.now()}`,
+        listId,
+        title,
+        amount,
+        note: String(body.note || "").trim(),
+        timestamp: new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
+        billPath
+      };
+      store.expenses = store.expenses || [];
+      store.expenses.unshift(expense);
+      writeStore(store);
+      return sendJson(res, 200, { ok: true, expense });
+    }
+
+    if (req.method === "DELETE" && pathname.startsWith("/api/admin/expenses/")) {
+      const expId = pathname.replace("/api/admin/expenses/", "");
+      const store = readStore();
+      const target = (store.expenses || []).find((e) => e.id === expId);
+      if (target) await deleteUploadedFile(target.billPath);
+      store.expenses = (store.expenses || []).filter((e) => e.id !== expId);
+      writeStore(store);
       return sendJson(res, 200, { ok: true });
     }
 
@@ -866,6 +1182,15 @@ const server = http.createServer(async (req, res) => {
           logoUrl = await saveUploadedFile(logoFileName, Buffer.from(match[2], "base64"), `image/${match[1]}`);
         }
       }
+      let momoQrUrl = "";
+      if (body.momoQrBase64) {
+        const match = String(body.momoQrBase64).match(/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/);
+        if (match) {
+          const ext = match[1] === "jpeg" ? "jpg" : match[1];
+          const momoFileName = `momo_${sanitizeFileName(listId)}_${Date.now()}.${ext}`;
+          momoQrUrl = await saveUploadedFile(momoFileName, Buffer.from(match[2], "base64"), `image/${match[1]}`);
+        }
+      }
 
       const newList = {
         id: listId,
@@ -877,6 +1202,14 @@ const server = http.createServer(async (req, res) => {
         studentIdSuffixDigits: Number(body.studentIdSuffixDigits) || 3,
         googleSheetWebhookUrl: String(body.googleSheetWebhookUrl || "").trim(),
         qrImageUrl,
+        bankBin: String(body.bankBin || "").trim(),
+        bankAccount: String(body.bankAccount || "").trim(),
+        accountOwner: String(body.accountOwner || "").trim(),
+        enableDynamicQr: Boolean(body.enableDynamicQr && body.bankBin && body.bankAccount),
+        momoPhone: String(body.momoPhone || "").trim(),
+        momoOwner: String(body.momoOwner || "").trim(),
+        momoQrUrl,
+        thirdPartyApp: String(body.thirdPartyApp || "Ví MoMo").trim(),
         createdAt: now
       };
       store.lists.unshift(newList);
@@ -930,6 +1263,26 @@ const server = http.createServer(async (req, res) => {
       if (body.googleSheetWebhookUrl !== undefined) {
         list.googleSheetWebhookUrl = String(body.googleSheetWebhookUrl).trim();
       }
+      if (body.bankBin !== undefined) list.bankBin = String(body.bankBin).trim();
+      if (body.bankAccount !== undefined) list.bankAccount = String(body.bankAccount).trim();
+      if (body.accountOwner !== undefined) list.accountOwner = String(body.accountOwner).trim();
+      if (body.enableDynamicQr !== undefined) {
+        list.enableDynamicQr = Boolean(body.enableDynamicQr && list.bankBin && list.bankAccount);
+      }
+      if (body.momoPhone !== undefined) list.momoPhone = String(body.momoPhone).trim();
+      if (body.momoOwner !== undefined) list.momoOwner = String(body.momoOwner).trim();
+      if (body.thirdPartyApp !== undefined) list.thirdPartyApp = String(body.thirdPartyApp).trim() || "Ví MoMo";
+      if (body.clearMomoQr) {
+        await deleteUploadedFile(list.momoQrUrl);
+        list.momoQrUrl = "";
+      } else if (body.momoQrBase64) {
+        const match = String(body.momoQrBase64).match(/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/);
+        if (!match) return sendJson(res, 400, { ok: false, error: "Ảnh QR MoMo phải là PNG, JPG hoặc WEBP." });
+        await deleteUploadedFile(list.momoQrUrl);
+        const ext = match[1] === "jpeg" ? "jpg" : match[1];
+        const momoFileName = `momo_${sanitizeFileName(listId)}_${Date.now()}.${ext}`;
+        list.momoQrUrl = await saveUploadedFile(momoFileName, Buffer.from(match[2], "base64"), `image/${match[1]}`);
+      }
       if (body.clearQr) {
         await deleteUploadedFile(list.qrImageUrl);
         list.qrImageUrl = "";
@@ -965,6 +1318,7 @@ const server = http.createServer(async (req, res) => {
       if (targetList) {
         await deleteUploadedFile(targetList.qrImageUrl);
         await deleteUploadedFile(targetList.logoUrl);
+        await deleteUploadedFile(targetList.momoQrUrl);
       }
       const targetSubs = store.submissions.filter((s) => s.listId === listId);
       for (const s of targetSubs) {
@@ -1073,6 +1427,7 @@ const server = http.createServer(async (req, res) => {
         "Link",
         "Họ và tên",
         "Mã sinh viên",
+        "Số điện thoại",
         "Ngân hàng / Ví",
         "Số tài khoản",
         "Số tiền (VNĐ)",
@@ -1090,6 +1445,7 @@ const server = http.createServer(async (req, res) => {
             s.linkSlug || "",
             s.fullName,
             s.studentId,
+            s.phone || "",
             s.bankName,
             s.accountNumber,
             s.amount,
@@ -1126,6 +1482,10 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && pathname.startsWith("/receipt/")) {
     return serveStaticFile(res, path.join(PUBLIC_DIR, "receipt.html"));
+  }
+
+  if (req.method === "GET" && (pathname === "/tra-cuu" || pathname === "/tra-cuu/")) {
+    return serveStaticFile(res, path.join(PUBLIC_DIR, "lookup.html"));
   }
 
   if (req.method === "GET") {
