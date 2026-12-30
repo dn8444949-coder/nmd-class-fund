@@ -78,7 +78,6 @@
       </div>
       <nav class="header-nav">
         <button type="button" class="nav-btn" id="openAdminsModalBtn" hidden>Quản lý Admin</button>
-        <button type="button" class="nav-btn" id="openAutoVerifyModalBtn">Tự động duyệt (SePay/Casso)</button>
         <button type="button" class="nav-btn" id="openTelegramModalBtn">Bot Telegram</button>
         <a href="/api/admin/export.csv" id="exportCsvBtn" class="export-btn" download>⬇ Xuất Excel (.CSV)</a>
         <button type="button" class="nav-btn outline" id="logoutBtn">Đăng xuất</button>
@@ -522,32 +521,6 @@
           <button type="button" class="btn-secondary" id="cancelTelegramModalBtn">Đóng</button>
           <button type="button" class="btn-primary" id="saveTelegramBtn">Lưu &amp; Gửi thử</button>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL CẤU HÌNH TỰ ĐỘNG DUYỆT TIỀN (SEPAY / CASSO WEBHOOK) -->
-  <div class="modal-backdrop" id="autoVerifyModal" hidden>
-    <div class="modal-card">
-      <div class="modal-head">
-        <h3>Tự động xác nhận tiền về (SePay / Casso)</h3>
-        <button type="button" class="close-modal" id="closeAutoVerifyBtn">✕</button>
-      </div>
-      <div class="modal-body">
-        <p style="margin-top:0;color:var(--ink-secondary);">Dán URL Webhook dưới đây vào <strong>SePay</strong> hoặc <strong>Casso</strong>. Khi tiền về đúng số tiền &amp; chứa <strong>Mã SV</strong> trong nội dung chuyển khoản, hệ thống tự động duyệt sang <strong>Đã xác nhận</strong>.</p>
-        <div class="lined-field">
-          <label>URL Webhook nhận biến động số dư</label>
-          <input type="text" id="bankWebhookUrlDisplay" readonly style="background:var(--surface-subtle);font-size:12.5px;" />
-        </div>
-        <div class="lined-field">
-          <label for="bankWebhookSecret">Mã bảo mật Secret / API Key (tùy chọn)</label>
-          <input type="text" id="bankWebhookSecret" placeholder="VD: nmd_secret_2026" />
-        </div>
-        <div id="autoVerifyMsg" class="config-msg" hidden></div>
-      </div>
-      <div class="modal-foot">
-        <button type="button" class="btn-secondary" id="closeAutoVerifyBtn2">Đóng</button>
-        <button type="button" class="btn-primary" id="saveAutoVerifyBtn">Lưu cấu hình Webhook</button>
       </div>
     </div>
   </div>

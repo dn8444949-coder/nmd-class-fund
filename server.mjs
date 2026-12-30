@@ -196,9 +196,6 @@ function initStore() {
       }
     ],
     submissions: [],
-    rosters: {},
-    expenses: [],
-    bankWebhookSecret: process.env.BANK_WEBHOOK_SECRET || "",
     telegram: { botToken: "", chatId: "", autoDailySummary: false, lastSummaryDate: "" }
   };
   fs.writeFileSync(STORE_JSON, JSON.stringify(initialStore, null, 2), "utf8");
@@ -214,13 +211,10 @@ function readStore() {
       lists: Array.isArray(raw.lists) ? raw.lists : [],
       links: Array.isArray(raw.links) ? raw.links : [],
       submissions: Array.isArray(raw.submissions) ? raw.submissions : [],
-      rosters: raw.rosters && typeof raw.rosters === "object" ? raw.rosters : {},
-      expenses: Array.isArray(raw.expenses) ? raw.expenses : [],
-      bankWebhookSecret: raw.bankWebhookSecret || process.env.BANK_WEBHOOK_SECRET || "",
       telegram: raw.telegram && typeof raw.telegram === "object" ? raw.telegram : { botToken: "", chatId: "", autoDailySummary: false, lastSummaryDate: "" }
     };
   } catch {
-    return { lists: [], links: [], submissions: [], rosters: {}, expenses: [], bankWebhookSecret: "", telegram: {} };
+    return { lists: [], links: [], submissions: [], telegram: {} };
   }
 }
 
@@ -786,58 +780,6 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  // ==================== BANK AUTO-VERIFY WEBHOOK (SEPAY / CASSO) ====================
-  if (req.method === "POST" && pathname === "/api/webhook/bank-tx") {
-    const store = readStore();
-    const secret = store.bankWebhookSecret || process.env.BANK_WEBHOOK_SECRET || "";
-    if (secret) {
-      const authHeader = String(req.headers.authorization || "");
-      const querySecret = String(reqUrl.searchParams.get("secret") || "");
-      const apiKeyHeader = String(req.headers["x-api-key"] || "");
-      const tokenVal = authHeader.replace(/^(Bearer|Apikey)\s+/i, "").trim();
-      if (tokenVal !== secret && querySecret !== secret && apiKeyHeader !== secret) {
-        return sendJson(res, 401, { ok: false, error: "Invalid webhook secret" });
-      }
-    }
-
-    const body = JSON.parse((await readBody(req, 256 * 1024)) || "{}");
-    const txList = Array.isArray(body.data) ? body.data : [body];
-    let verifiedCount = 0;
-
-    for (const tx of txList) {
-      const txAmount = Number(tx.transferAmount ?? tx.amount ?? 0);
-      const txContent = String(tx.content ?? tx.description ?? "").toLowerCase();
-      if (!txAmount || !txContent) continue;
-
-      for (const sub of store.submissions) {
-        if (sub.status === "Đã xác nhận") continue;
-        const msv = String(sub.studentId || "").trim().toLowerCase();
-        if (msv && Number(sub.amount) === txAmount && txContent.includes(msv)) {
-          sub.status = "Đã xác nhận";
-          sub.verifiedAt = new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
-          sub.verifiedBy = "Auto-Webhook";
-          verifiedCount++;
-
-          const tgToken = store.telegram?.botToken || process.env.TELEGRAM_BOT_TOKEN || "";
-          const tgChatId = store.telegram?.chatId || process.env.TELEGRAM_CHAT_ID || "";
-          if (tgToken && tgChatId) {
-            fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                chat_id: tgChatId,
-                text: `✅ TỰ ĐỘNG XÁC NHẬN TIỀN VỀ\n• Họ tên: ${sub.fullName} (${sub.studentId})\n• Số tiền: ${new Intl.NumberFormat("vi-VN").format(sub.amount)} đ\n• Nội dung NH: ${tx.content || tx.description}`
-              })
-            }).catch(() => {});
-          }
-        }
-      }
-    }
-
-    if (verifiedCount > 0) writeStore(store);
-    return sendJson(res, 200, { ok: true, verifiedCount });
-  }
-
   // ==================== ADMIN AUTH ROUTES (NO REGISTRATION) ====================
   if (req.method === "POST" && pathname === "/api/admin/login") {
     try {
@@ -998,112 +940,6 @@ const server = http.createServer(async (req, res) => {
       if (!result.sent) {
         return sendJson(res, 400, { ok: false, error: "Chưa cấu hình Bot Telegram hoặc gửi thất bại." });
       }
-      return sendJson(res, 200, { ok: true });
-    }
-
-    // Bank Auto-Verify Webhook Secret Config
-    if (req.method === "GET" && pathname === "/api/admin/bank-webhook") {
-      const store = readStore();
-      return sendJson(res, 200, { ok: true, secret: store.bankWebhookSecret || "" });
-    }
-    if (req.method === "POST" && pathname === "/api/admin/bank-webhook") {
-      const body = JSON.parse((await readBody(req, 16 * 1024)) || "{}");
-      const store = readStore();
-      store.bankWebhookSecret = String(body.secret || "").trim();
-      writeStore(store);
-      return sendJson(res, 200, { ok: true });
-    }
-
-    // Roster (Danh sách lớp mẫu -> Lọc ai chưa đóng)
-    if (req.method === "GET" && pathname === "/api/admin/roster") {
-      const listId = reqUrl.searchParams.get("listId") || "";
-      const store = readStore();
-      const roster = Array.isArray(store.rosters?.[listId]) ? store.rosters[listId] : [];
-      const paidIds = new Set(
-        store.submissions
-          .filter((s) => s.listId === listId)
-          .map((s) => String(s.studentId || "").trim().toLowerCase())
-      );
-      const paid = roster.filter((r) => paidIds.has(String(r.studentId || "").trim().toLowerCase()));
-      const unpaid = roster.filter((r) => !paidIds.has(String(r.studentId || "").trim().toLowerCase()));
-      return sendJson(res, 200, { ok: true, total: roster.length, paid, unpaid });
-    }
-
-    if (req.method === "POST" && pathname === "/api/admin/roster") {
-      const body = JSON.parse((await readBody(req, 512 * 1024)) || "{}");
-      const listId = String(body.listId || "").trim();
-      const rawText = String(body.rawText || "");
-      const store = readStore();
-      if (!store.lists.some((l) => l.id === listId)) {
-        return sendJson(res, 404, { ok: false, error: "Không tìm thấy danh sách." });
-      }
-      const parsed = [];
-      for (const line of rawText.split(/\r?\n/)) {
-        const clean = line.trim();
-        if (!clean) continue;
-        const parts = clean.split(/[,;\t|]+/).map((p) => p.trim()).filter(Boolean);
-        if (parts.length >= 2) {
-          parsed.push({ studentId: parts[0], fullName: parts.slice(1).join(" ") });
-        } else {
-          const sp = clean.split(/\s+/);
-          parsed.push({ studentId: sp[0], fullName: sp.slice(1).join(" ") || sp[0] });
-        }
-      }
-      store.rosters = store.rosters || {};
-      store.rosters[listId] = parsed;
-      writeStore(store);
-      return sendJson(res, 200, { ok: true, count: parsed.length });
-    }
-
-    if (req.method === "DELETE" && pathname.startsWith("/api/admin/roster/")) {
-      const listId = pathname.replace("/api/admin/roster/", "");
-      const store = readStore();
-      if (store.rosters) delete store.rosters[listId];
-      writeStore(store);
-      return sendJson(res, 200, { ok: true });
-    }
-
-    // Expenses (Sổ Chi tiêu minh bạch)
-    if (req.method === "POST" && pathname === "/api/admin/expenses") {
-      const body = JSON.parse((await readBody(req)) || "{}");
-      const listId = String(body.listId || "").trim();
-      const title = String(body.title || "").trim();
-      const amount = Number(body.amount || 0);
-      if (!listId || !title || !Number.isFinite(amount) || amount <= 0) {
-        return sendJson(res, 400, { ok: false, error: "Vui lòng nhập đầy đủ Đợt quỹ, Nội dung chi và Số tiền > 0." });
-      }
-      let billPath = "";
-      if (body.billBase64) {
-        const match = String(body.billBase64).match(/^data:(image\/(?:png|jpeg|jpg|webp)|application\/pdf);base64,(.+)$/);
-        if (match) {
-          const ext = match[1].includes("pdf") ? "pdf" : match[1].split("/")[1].replace("jpeg", "jpg");
-          const fname = `exp_${Date.now()}.${ext}`;
-          billPath = await saveUploadedFile(fname, Buffer.from(match[2], "base64"), match[1]);
-        }
-      }
-      const store = readStore();
-      const expense = {
-        id: `CHI-${Date.now()}`,
-        listId,
-        title,
-        amount,
-        note: String(body.note || "").trim(),
-        timestamp: new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
-        billPath
-      };
-      store.expenses = store.expenses || [];
-      store.expenses.unshift(expense);
-      writeStore(store);
-      return sendJson(res, 200, { ok: true, expense });
-    }
-
-    if (req.method === "DELETE" && pathname.startsWith("/api/admin/expenses/")) {
-      const expId = pathname.replace("/api/admin/expenses/", "");
-      const store = readStore();
-      const target = (store.expenses || []).find((e) => e.id === expId);
-      if (target) await deleteUploadedFile(target.billPath);
-      store.expenses = (store.expenses || []).filter((e) => e.id !== expId);
-      writeStore(store);
       return sendJson(res, 200, { ok: true });
     }
 

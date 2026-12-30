@@ -232,28 +232,6 @@ document.getElementById("sendSummaryNowBtn").addEventListener("click", async () 
   msgEl.hidden = false;
 });
 
-// Auto-Verify Webhook Modal
-document.getElementById("openAutoVerifyModalBtn").addEventListener("click", async () => {
-  document.getElementById("autoVerifyMsg").hidden = true;
-  document.getElementById("bankWebhookUrlDisplay").value = `${window.location.origin}/api/webhook/bank-tx`;
-  const data = await apiFetch("/api/admin/bank-webhook");
-  document.getElementById("bankWebhookSecret").value = data.secret || "";
-  document.getElementById("autoVerifyModal").hidden = false;
-});
-document.getElementById("closeAutoVerifyBtn").addEventListener("click", () => (document.getElementById("autoVerifyModal").hidden = true));
-document.getElementById("closeAutoVerifyBtn2").addEventListener("click", () => (document.getElementById("autoVerifyModal").hidden = true));
-document.getElementById("saveAutoVerifyBtn").addEventListener("click", async () => {
-  const secret = document.getElementById("bankWebhookSecret").value.trim();
-  await apiFetch("/api/admin/bank-webhook", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ secret })
-  });
-  const msg = document.getElementById("autoVerifyMsg");
-  msg.textContent = "Đã lưu mã bảo mật Webhook tự động duyệt!";
-  msg.hidden = false;
-});
-
 document.getElementById("createAdminForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   document.getElementById("adminsModalAlert").hidden = true;
