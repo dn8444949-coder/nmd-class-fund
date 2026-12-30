@@ -786,52 +786,6 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  // ==================== PUBLIC LOOKUP & TRANSPARENCY ====================
-  if (req.method === "GET" && pathname === "/api/public/lookup") {
-    const q = String(reqUrl.searchParams.get("q") || "").trim().toLowerCase();
-    if (q.length < 3) {
-      return sendJson(res, 400, { ok: false, error: "Vui lòng nhập ít nhất 3 ký tự (Mã SV hoặc SĐT) để tra cứu." });
-    }
-    const store = readStore();
-    const listMap = Object.fromEntries(store.lists.map((l) => [l.id, l.name]));
-    const matches = store.submissions
-      .filter((s) => {
-        const msv = String(s.studentId || "").toLowerCase();
-        const phone = String(s.phone || "").toLowerCase();
-        return msv.includes(q) || (phone && phone.includes(q));
-      })
-      .map((s) => ({
-        id: s.id,
-        listName: listMap[s.listId] || "Quỹ lớp",
-        timestamp: s.timestamp,
-        fullName: s.fullName,
-        studentId: s.studentId,
-        amount: s.amount,
-        status: s.status || "Đang xác nhận",
-        receiptUrl: `/receipt/${encodeURIComponent(s.id)}`
-      }));
-    return sendJson(res, 200, { ok: true, results: matches });
-  }
-
-  if (req.method === "GET" && pathname === "/api/public/transparency") {
-    const listId = reqUrl.searchParams.get("listId") || "";
-    const store = readStore();
-    const subs = listId ? store.submissions.filter((s) => s.listId === listId) : store.submissions;
-    const exps = listId ? store.expenses.filter((e) => e.listId === listId) : store.expenses;
-    const totalIncome = subs.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
-    const totalExpense = exps.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-    return sendJson(res, 200, {
-      ok: true,
-      lists: store.lists.map((l) => ({ id: l.id, name: l.name })),
-      totalIncome,
-      totalExpense,
-      balance: totalIncome - totalExpense,
-      submissionCount: subs.length,
-      confirmedCount: subs.filter((s) => s.status === "Đã xác nhận").length,
-      expenses: exps
-    });
-  }
-
   // ==================== BANK AUTO-VERIFY WEBHOOK (SEPAY / CASSO) ====================
   if (req.method === "POST" && pathname === "/api/webhook/bank-tx") {
     const store = readStore();
@@ -1482,10 +1436,6 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && pathname.startsWith("/receipt/")) {
     return serveStaticFile(res, path.join(PUBLIC_DIR, "receipt.html"));
-  }
-
-  if (req.method === "GET" && (pathname === "/tra-cuu" || pathname === "/tra-cuu/")) {
-    return serveStaticFile(res, path.join(PUBLIC_DIR, "lookup.html"));
   }
 
   if (req.method === "GET") {
