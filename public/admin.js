@@ -433,6 +433,16 @@ window.openEditList = (id) => {
   updateMsvRulePreview();
   document.getElementById("editListWebhook").value = list.googleSheetWebhookUrl || "";
   document.getElementById("editListQrFile").value = "";
+  const qrPrev = document.getElementById("editListQrPreview");
+  const qrEmpty = document.getElementById("editListQrEmpty");
+  if (list.qrImageUrl) {
+    qrPrev.src = list.qrImageUrl;
+    qrPrev.hidden = false;
+    qrEmpty.hidden = true;
+  } else {
+    qrPrev.hidden = true;
+    qrEmpty.hidden = false;
+  }
   document.getElementById("editListMsg").hidden = true;
   document.getElementById("editListModal").hidden = false;
 };
@@ -441,7 +451,13 @@ document.getElementById("editListQrFile").addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => (pendingQrBase64 = reader.result);
+  reader.onload = () => {
+    pendingQrBase64 = reader.result;
+    const qrPrev = document.getElementById("editListQrPreview");
+    qrPrev.src = reader.result;
+    qrPrev.hidden = false;
+    document.getElementById("editListQrEmpty").hidden = true;
+  };
   reader.readAsDataURL(file);
 });
 
@@ -495,19 +511,29 @@ document.getElementById("saveEditListBtn").addEventListener("click", async () =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   });
+  const result = await res.json().catch(() => ({}));
   const msg = document.getElementById("editListMsg");
   msg.hidden = false;
-  msg.textContent = res.ok ? "Đã lưu thay đổi!" : "Lỗi khi lưu.";
-  if (res.ok) await loadDashboard();
+  if (res.ok && result.ok) {
+    msg.style.color = "var(--success)";
+    msg.textContent = "Đã lưu thay đổi!";
+    await loadDashboard();
+  } else {
+    msg.style.color = "var(--danger)";
+    msg.textContent = "Lỗi khi lưu: " + (result.error || `Mã ${res.status}`);
+  }
 });
 
 document.getElementById("clearQrBtn").addEventListener("click", async () => {
   const id = document.getElementById("editListId").value;
-  await fetch(`/api/admin/lists/${id}`, {
+  await apiFetch(`/api/admin/lists/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ clearQr: true })
   });
+  pendingQrBase64 = "";
+  document.getElementById("editListQrPreview").hidden = true;
+  document.getElementById("editListQrEmpty").hidden = false;
   document.getElementById("editListMsg").hidden = false;
   document.getElementById("editListMsg").textContent = "Đã xóa ảnh QR!";
   await loadDashboard();

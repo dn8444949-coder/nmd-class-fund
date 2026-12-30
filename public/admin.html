@@ -306,6 +306,10 @@
         </div>
         <div class="lined-field">
           <label for="editListQrFile">Tải ảnh Mã QR chuyển khoản (PNG/JPG)</label>
+          <div id="editListQrPreviewWrap" style="margin-bottom:8px;padding:10px;border:1px dashed var(--border-input);border-radius:8px;background:var(--surface-subtle);text-align:center;">
+            <img id="editListQrPreview" alt="QR hiện tại" style="max-width:150px;max-height:150px;border-radius:6px;display:block;margin:0 auto;" hidden />
+            <span id="editListQrEmpty" style="font-size:12px;color:var(--muted);">Chưa có ảnh QR cho danh sách này.</span>
+          </div>
           <input type="file" id="editListQrFile" accept="image/png,image/jpeg,image/webp" />
           <div style="margin-top:8px;">
             <button type="button" class="btn-sm red" id="clearQrBtn">Xóa ảnh QR hiện tại</button>
