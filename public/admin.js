@@ -325,17 +325,25 @@ function renderLists() {
       const linksHtml = listLinks
         .map((lk) => {
           const fullUrl = lk.isPrimary ? `${origin}/` : `${origin}/pay/${lk.slug}`;
+          const isExpired = Boolean(lk.expiresAt && new Date(lk.expiresAt).getTime() < Date.now());
+          const expiryLabel = lk.expiresAt
+            ? (isExpired
+                ? `<span class="tag off">Đã hết hạn</span>`
+                : `<span style="color:#6b7280;">· Hết hạn: ${new Date(lk.expiresAt).toLocaleString("vi-VN")}</span>`)
+            : "";
           return `
           <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div style="font-size:12.5px;">
               <strong>/pay/${lk.slug}</strong>
               <span class="tag ${lk.active ? "" : "off"}">${lk.active ? "Đang mở" : "Đã khóa"}</span>
               ${lk.isPrimary ? `<span class="tag">Trang chủ (/)</span>` : ""}
+              ${expiryLabel}
               ${lk.maxSubmissions ? `<span style="color:#6b7280;">· Tối đa ${lk.maxSubmissions} lượt</span>` : ""}
             </div>
-            <div style="display:flex;gap:5px;">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
               <button type="button" class="btn-sm" onclick="copyUrl('${fullUrl}', this)">Copy</button>
               <button type="button" class="btn-sm" onclick="openLinkQr('${fullUrl}', '${lk.slug}')">QR Link</button>
+              <button type="button" class="btn-sm" onclick="renewLink('${lk.id}')">Gia hạn / Bỏ hạn</button>
               <button type="button" class="btn-sm" onclick="toggleLink('${lk.id}', ${!lk.active})">${lk.active ? "Khóa" : "Mở"}</button>
               <button type="button" class="btn-sm red" onclick="deleteLink('${lk.id}')">Xóa link</button>
             </div>
@@ -595,6 +603,33 @@ window.toggleLink = async (id, active) => {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ active })
+  });
+  await loadDashboard();
+};
+
+window.renewLink = async (id) => {
+  const input = prompt(
+    "Nhập số ngày muốn gia hạn thêm (ví dụ: 30), hoặc ngày hết hạn (YYYY-MM-DD),\nhoặc ĐỂ TRỐNG rồi bấm OK để mở vĩnh viễn (không giới hạn thời gian):",
+    ""
+  );
+  if (input === null) return;
+  const trimmed = input.trim();
+  let expiresAt = "";
+  if (trimmed) {
+    if (/^\d+$/.test(trimmed)) {
+      expiresAt = new Date(Date.now() + Number(trimmed) * 24 * 60 * 60 * 1000).toISOString();
+    } else {
+      const parsed = new Date(trimmed);
+      if (Number.isNaN(parsed.getTime())) {
+        return alert("Định dạng không hợp lệ. Vui lòng nhập số ngày (VD: 30), ngày YYYY-MM-DD, hoặc để trống.");
+      }
+      expiresAt = parsed.toISOString();
+    }
+  }
+  await apiFetch(`/api/admin/links/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expiresAt, active: true })
   });
   await loadDashboard();
 };

@@ -1174,6 +1174,10 @@ const server = http.createServer(async (req, res) => {
 
       if (body.active !== undefined) link.active = Boolean(body.active);
       if (body.label !== undefined) link.label = String(body.label).trim() || link.label;
+      if (body.expiresAt !== undefined) link.expiresAt = String(body.expiresAt || "").trim();
+      if (body.maxSubmissions !== undefined) {
+        link.maxSubmissions = body.maxSubmissions ? Math.max(1, Number(body.maxSubmissions)) : null;
+      }
       if (body.isPrimary === true) {
         store.links.forEach((l) => (l.isPrimary = l.id === linkId));
       }
