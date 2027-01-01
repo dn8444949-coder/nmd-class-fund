@@ -423,14 +423,18 @@ async function syncToGoogleSheet(webhookUrl, entry, origin) {
   }
 }
 
-function serveStaticFile(res, filePath) {
+function serveStaticFile(res, filePath, headOnly = false) {
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("Not Found");
+    res.end(headOnly ? undefined : "Not Found");
     return;
   }
   const ext = path.extname(filePath).toLowerCase();
   res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
+  if (headOnly) {
+    res.end();
+    return;
+  }
   fs.createReadStream(filePath).pipe(res);
 }
 
@@ -500,7 +504,10 @@ const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const pathname = decodeURIComponent(reqUrl.pathname);
 
-  if (req.method === "GET" && pathname === "/health") {
+  const isGetOrHead = req.method === "GET" || req.method === "HEAD";
+  const headOnly = req.method === "HEAD";
+
+  if (isGetOrHead && pathname === "/health") {
     let supabaseAlive = !USE_SUPABASE;
     if (USE_SUPABASE) {
       const now = Date.now();
@@ -525,6 +532,11 @@ const server = http.createServer(async (req, res) => {
         writeStore(store);
         buildAndSendTelegramSummary(store).catch(() => {});
       }
+    }
+    if (headOnly) {
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end();
+      return;
     }
     return sendJson(res, 200, { status: "ok", uptime: process.uptime(), supabaseAlive });
   }
@@ -1257,26 +1269,26 @@ const server = http.createServer(async (req, res) => {
   }
 
   // ==================== STATIC & PAGE ROUTES ====================
-  if (req.method === "GET" && pathname.startsWith("/uploads/")) {
+  if (isGetOrHead && pathname.startsWith("/uploads/")) {
     const safeRel = path.normalize(pathname.replace(/^\/uploads\//, "")).replace(/^(\.\.[/\\])+/, "");
-    return serveStaticFile(res, path.join(UPLOADS_DIR, safeRel));
+    return serveStaticFile(res, path.join(UPLOADS_DIR, safeRel), headOnly);
   }
 
-  if (req.method === "GET" && (pathname === "/admin" || pathname === "/admin/")) {
-    return serveStaticFile(res, path.join(PUBLIC_DIR, "admin.html"));
+  if (isGetOrHead && (pathname === "/admin" || pathname === "/admin/")) {
+    return serveStaticFile(res, path.join(PUBLIC_DIR, "admin.html"), headOnly);
   }
 
-  if (req.method === "GET" && (pathname === "/" || pathname.startsWith("/pay/"))) {
-    return serveStaticFile(res, path.join(PUBLIC_DIR, "index.html"));
+  if (isGetOrHead && (pathname === "/" || pathname.startsWith("/pay/"))) {
+    return serveStaticFile(res, path.join(PUBLIC_DIR, "index.html"), headOnly);
   }
 
-  if (req.method === "GET" && pathname.startsWith("/receipt/")) {
-    return serveStaticFile(res, path.join(PUBLIC_DIR, "receipt.html"));
+  if (isGetOrHead && pathname.startsWith("/receipt/")) {
+    return serveStaticFile(res, path.join(PUBLIC_DIR, "receipt.html"), headOnly);
   }
 
-  if (req.method === "GET") {
+  if (isGetOrHead) {
     const safePath = path.normalize(pathname.replace(/^\/+/, "")).replace(/^(\.\.[/\\])+/, "");
-    return serveStaticFile(res, path.join(PUBLIC_DIR, safePath));
+    return serveStaticFile(res, path.join(PUBLIC_DIR, safePath), headOnly);
   }
 
   res.writeHead(405, { "Content-Type": "text/plain; charset=utf-8" });
